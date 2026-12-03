@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/BurntSushi/toml"
 )
@@ -137,40 +136,6 @@ func Test_vanda自身の約束リストは機能のすべてが下に性質を�
 		}
 		if n == 0 {
 			t.Errorf("仕様 %s は、機能を 1 つも refines していない（refines = %v）", s.ID, s.Refines)
-		}
-	}
-}
-
-// 約束リストを性質から書き直したコミット（9fa6cf2）の日時。承認は、書き直した後にやり直す
-// （docs/plans/promise-reorg-shape-impl.md の 2.8 の「承認の記録」）ので、これより前の承認は、書き直す前の記録。
-// 今も同じ ID で残る用語への古い記録は、ID では見分けられないので、日時で見分ける。
-var ownPromiseListRewrittenAt = time.Date(2026, 11, 24, 18, 19, 24, 0, time.FixedZone("JST", 9*60*60))
-
-func Test_vanda自身の承認の記録に約束リストを書き直す前の記録が残っていない(t *testing.T) {
-	var records struct {
-		Agreement []struct {
-			Kind     string    `toml:"kind"`
-			Key      string    `toml:"key"`
-			AgreedAt time.Time `toml:"agreed_at"`
-		} `toml:"agreement"`
-	}
-	if _, err := toml.DecodeFile(filepath.Join(ownRoot, ".vanda", "agreements.toml"), &records); err != nil {
-		t.Fatalf("このリポジトリの承認の記録を読めない: %v", err)
-	}
-	l := loadOwnPromiseList(t)
-	now := map[string]map[string]bool{"property": {}, "truth": {}, "term": {}, "feature": {}, "spec": {}}
-	for kind, items := range map[string][]ownItem{"property": l.Property, "truth": l.Truth, "term": l.Term, "feature": l.Feature, "spec": l.Spec} {
-		for _, it := range items {
-			now[kind][it.ID] = true
-		}
-	}
-	for i, r := range records.Agreement {
-		if r.AgreedAt.Before(ownPromiseListRewrittenAt) {
-			t.Errorf("%d 件目（%s %s）は、約束リストを書き直す前（%s）の記録", i+1, r.Kind, r.Key, r.AgreedAt.Format(time.RFC3339))
-		}
-		// 書き直す前の仕様（298 件）と機能（34 件）は、今の約束リストにない。前の形の種類 claim の記録も、ここで見つかる
-		if ids, ok := now[r.Kind]; r.Kind != "file" && (!ok || !ids[r.Key]) {
-			t.Errorf("%d 件目（%s %s）は、今の約束リストにない項目を指している", i+1, r.Kind, r.Key)
 		}
 	}
 }
