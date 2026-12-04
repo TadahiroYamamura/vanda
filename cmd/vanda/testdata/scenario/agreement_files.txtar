@@ -1,18 +1,24 @@
-# CMD-10 合意: エビデンスの本体のファイル（シナリオ、ガードレールの定義、オラクルの定義）も、今の中身に合意していないと止まる。
-# CM-03: ファイルの指紋は中身そのものから作るので、名前を変えただけなら合意済のまま、中身を 1 文字変えると提案中になる。
+# CMD-10 承認: エビデンスの本体のファイル（シナリオ、ガードレールの定義、オラクルの定義）も、今の中身を承認していないと止まる。
+# @vanda:evidence agreement-detached-when-content-changes
+# @vanda:evidence check-passes-only-when-agreed
+# ファイルは場所と中身のフィンガープリントで見分ける。名前を変えると、古い場所は消したもの、新しい場所は（中身が同じでも）提案中になる。
+# 承認済のファイルを写した先も提案中。中身を 1 文字変えると提案中になる。
 #
-# 合意の対象のファイルは、txtar と tla のアダプタのパターンに当たるファイル（アノテーションがなくても）と、ガードレールの paths に当たるファイル。
-# go のアダプタのパターンに当たるファイルは対象にしない。
+# 承認の対象のファイルは、txtar と tla のアダプタのパターンにマッチするファイル（アノテーションがなくても）と、ガードレールの paths にマッチするファイル。
+# go のアダプタのパターンにマッチするファイルは対象にしない。
 #
 # txtar のファイルの中身は、この台本の区切りとぶつからないよう、行の頭に > を付けて書き、unquote で外す。
 
 exec git init -q -b main
 expand .vanda/config.toml
 agree .vanda/agreements.toml '#1' term task fp/term-task.json
-agree .vanda/agreements.toml '#1' claim task-id-unique fp/claim.json
+agree .vanda/agreements.toml '#1' feature task-add fp/feature-task-add.json
+agree .vanda/agreements.toml '#1' property no-lost-task fp/property-no-lost-task.json
+agree .vanda/agreements.toml '#1' spec task-id-unique fp/spec.json
 unquote scenarios/plain.txtar
 
-# エビデンスの本体のファイルのどれにも合意していないと止まる。Go のファイルは対象にしない
+# エビデンスの本体のファイルのどれにも承認していないと止まる。Go のファイルは対象にしない
+commit 'チェックする前にコミットする'
 ! exec vanda check .vanda/checks/agreement.toml
 stderr 'scenarios/task-id\.txtar'
 stderr 'scenarios/plain\.txtar'
@@ -22,42 +28,116 @@ stderr 'db/schema\.sql'
 ! stderr 'task_test\.go'
 ! stderr '(?m)^panic: '
 
-# 合意すると通る
+# 承認すると通る
 agree .vanda/agreements.toml '#1' file scenarios/task-id.txtar
 agree .vanda/agreements.toml '#1' file spec/Task.tla
 agree .vanda/agreements.toml '#1' file scenarios/plain.txtar
 agree .vanda/agreements.toml '#1' file spec/Helper.tla
 agree .vanda/agreements.toml '#1' file db/schema.sql
+commit 'チェックする前にコミットする'
 exec vanda check .vanda/checks/agreement.toml
 
-# ファイルの名前を変えただけなら、合意済のまま
+# 承認したことのある仕様を消すと、消したことを承認するまで止まる
+cp .vanda/promises.toml promises-before.toml
+cp cases/without-spec.toml .vanda/promises.toml
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stdout '失敗（1 件）'
+stderr '仕様 task-id-unique を消したことに、まだ承認していません'
+! stderr '(?m)^panic: '
+agree -deleted .vanda/agreements.toml '#1' spec task-id-unique
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+cp promises-before.toml .vanda/promises.toml
+rm promises-before.toml
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+
+# 承認したことのないファイルを消しても、スコープ all では止めない（承認の対象がなかった）
+cp cases/never-agreed.txtar scenarios/never-agreed.txtar
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stderr 'scenarios/never-agreed\.txtar'
+rm scenarios/never-agreed.txtar
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+
+# 承認済のファイルを写した先は、中身が同じでも提案中
+cp scenarios/plain.txtar scenarios/plain-copy.txtar
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stderr 'scenarios/plain-copy\.txtar'
+! stderr 'scenarios/plain\.txtar'
+! stderr '(?m)^panic: '
+rm scenarios/plain-copy.txtar
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+
+# ファイルの名前を変えると、古い場所は消したものになり、新しい場所は中身が同じでも提案中になる
 mv scenarios/task-id.txtar scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stdout '失敗（2 件）'
+stderr 'scenarios/unique-task-id\.txtar'
+stderr '\.vanda/agreements\.toml:[0-9]+: ファイル scenarios/task-id\.txtar を消したことに、まだ承認していません'
+! stderr '(?m)^panic: '
+
+# 新しい場所を承認しても、古い場所を消したことを承認するまで止まる
+agree .vanda/agreements.toml '#2' file scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stdout '失敗（1 件）'
+stderr '\.vanda/agreements\.toml:[0-9]+: ファイル scenarios/task-id\.txtar を消したことに、まだ承認していません'
+agree -deleted .vanda/agreements.toml '#2' file scenarios/task-id.txtar
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+
+# 名前を元に戻すと、元の場所は同じ中身への記録があるので承認済。承認したことのある新しい場所を消したことへの承認を求める
+mv scenarios/unique-task-id.txtar scenarios/task-id.txtar
+commit 'チェックする前にコミットする'
+! exec vanda check .vanda/checks/agreement.toml
+stdout '失敗（1 件）'
+stderr '\.vanda/agreements\.toml:[0-9]+: ファイル scenarios/unique-task-id\.txtar を消したことに、まだ承認していません'
+! stderr 'scenarios/task-id\.txtar'
+agree -deleted .vanda/agreements.toml '#2' file scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
+exec vanda check .vanda/checks/agreement.toml
+
+# もう一度名前を変えると、どちらの場所にも、その状態（中身か、消したこと）への記録があるので通る
+mv scenarios/task-id.txtar scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
 exec vanda check .vanda/checks/agreement.toml
 
 # シナリオの中身を 1 文字変えると止まる
 cp cases/task-id-changed.txtar scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
 ! exec vanda check .vanda/checks/agreement.toml
 stderr 'scenarios/unique-task-id\.txtar'
 ! stderr 'spec/Task\.tla'
 ! stderr 'db/schema\.sql'
 ! stderr '(?m)^panic: '
 agree .vanda/agreements.toml '#2' file scenarios/unique-task-id.txtar
+commit 'チェックする前にコミットする'
 exec vanda check .vanda/checks/agreement.toml
 
 # オラクルの定義の中身を 1 文字変えると止まる
 cp cases/Task-changed.tla spec/Task.tla
+commit 'チェックする前にコミットする'
 ! exec vanda check .vanda/checks/agreement.toml
 stderr 'spec/Task\.tla'
 ! stderr '(?m)^panic: '
 agree .vanda/agreements.toml '#2' file spec/Task.tla
+commit 'チェックする前にコミットする'
 exec vanda check .vanda/checks/agreement.toml
 
 # ガードレールの定義の中身を 1 文字変えると止まる
 cp cases/schema-changed.sql db/schema.sql
+commit 'チェックする前にコミットする'
 ! exec vanda check .vanda/checks/agreement.toml
 stderr 'db/schema\.sql'
 ! stderr '(?m)^panic: '
 agree .vanda/agreements.toml '#2' file db/schema.sql
+commit 'チェックする前にコミットする'
 exec vanda check .vanda/checks/agreement.toml
 
 -- .vanda/config.toml --
@@ -71,15 +151,15 @@ description = "Decisions and state changes"
 [[annotation]]
 paths = ["scenarios/**/*.txtar"]
 adapter = "txtar"
-
+types = ["scenario-test"]
 [[annotation]]
 paths = ["spec/**/*.tla"]
 adapter = "tla"
-
+types = ["model-check"]
 [[annotation]]
 paths = ["**/*.go"]
 adapter = "go"
-
+types = ["unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"]
 [[guardrail]]
 adapter = "file"
 paths = ["db/schema.sql"]
@@ -94,22 +174,49 @@ id = "task"
 name = "Task"
 definition = "A thing to do"
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "Task IDs are unique"
 rationale = "Tasks are referred to by ID"
 condition = "always"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "model-check"
 layers = ["model"]
 detail = "spec/Task.tla"
+
+[[feature]]
+id = "task-add"
+name = "Adding a task"
+definition = "Add a task"
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "Registered tasks are never lost"
 -- scenarios/task-id.txtar --
 # @vanda:evidence task-id-unique
 # Adding two tasks gives them different IDs.
+-- cases/never-agreed.txtar --
+# A scenario nobody agreed to.
+-- cases/without-spec.toml --
+[[term]]
+id = "task"
+name = "Task"
+definition = "A thing to do"
+
+[[feature]]
+id = "task-add"
+name = "Adding a task"
+definition = "Add a task"
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "Registered tasks are never lost"
 -- cases/task-id-changed.txtar --
 # @vanda:evidence task-id-unique
 # Adding two tasks gives them different IDs!
@@ -129,12 +236,12 @@ import "testing"
 func TestNothing(t *testing.T) {}
 -- spec/Task.tla --
 ---- MODULE Task ----
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 UniqueIds == TRUE
 ====
 -- cases/Task-changed.tla --
 ---- MODULE Task ----
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 UniqueIdz == TRUE
 ====
 -- db/schema.sql --
@@ -143,5 +250,9 @@ CREATE TABLE task (id TEXT PRIMARY KEY);
 CREATE TABLE tasks (id TEXT PRIMARY KEY);
 -- fp/term-task.json --
 {"definition":"A thing to do","id":"task","name":"Task"}
--- fp/claim.json --
-{"condition":"always","evidence":[{"detail":"spec/Task.tla","layers":["model"],"stage":"test","type":"model-check"}],"id":"task-id-unique","layers":["model"],"rationale":"Tasks are referred to by ID","statement":"Task IDs are unique","subjects":["task"]}
+-- fp/spec.json --
+{"condition":"always","evidence":[{"detail":"spec/Task.tla","layers":["model"],"stage":"implementation","type":"model-check"}],"id":"task-id-unique","layers":["model"],"rationale":"Tasks are referred to by ID","refines":["task-add"],"statement":"Task IDs are unique"}
+-- fp/feature-task-add.json --
+{"definition":"Add a task","id":"task-add","name":"Adding a task","refines":["no-lost-task"]}
+-- fp/property-no-lost-task.json --
+{"id":"no-lost-task","statement":"Registered tasks are never lost"}

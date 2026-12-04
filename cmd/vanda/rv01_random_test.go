@@ -19,25 +19,31 @@ import (
 // 一覧を API から読んで比べるのは、API の形が docs/formats.md に書かれてから足す。
 
 var (
-	rvClaimIDs   = []string{"c-a", "c-b", "c-c", "c-d"}
-	rvTermIDs    = []string{"t-a", "t-b", "t-c", "t-d"}
-	rvFeatureIDs = []string{"f-a", "f-b", "f-c", "f-d"}
-	rvStories    = []string{"#1", "#24", "#25", ""}
+	rvSpecIDs     = []string{"c-a", "c-b", "c-c", "c-d"}
+	rvTermIDs     = []string{"t-a", "t-b", "t-c", "t-d"}
+	rvFeatureIDs  = []string{"f-a", "f-b", "f-c", "f-d"}
+	rvPropertyIDs = []string{"p-a", "p-b", "p-c", "p-d"}
+	rvTruthIDs    = []string{"u-a", "u-b", "u-c", "u-d"}
+	rvStories     = []string{"#1", "#24", "#25", ""}
 )
 
 func rvIDs(kind string) []string {
 	switch kind {
-	case "claim":
-		return rvClaimIDs
+	case "spec":
+		return rvSpecIDs
 	case "term":
 		return rvTermIDs
+	case "property":
+		return rvPropertyIDs
+	case "truth":
+		return rvTruthIDs
 	default:
 		return rvFeatureIDs
 	}
 }
 
-// rvRandomSeed は、rapid の種を決める。既定では実行のたびに変え、VANDA_RV01_SEED でだけ決める。
-// rapid の -rapid.seed を使わないのは、通ったときにも使った種を記録に出すため（rapid は落ちたときにしか出さない）。
+// rvRandomSeed は、rapid のシードを決める。既定では実行のたびに変え、VANDA_RV01_SEED でだけ決める。
+// rapid の -rapid.seed を使わないのは、通ったときにも使ったシードを記録に出すため（rapid は落ちたときにしか出さない）。
 func rvRandomSeed(t *testing.T) uint64 {
 	t.Helper()
 	if v := os.Getenv("VANDA_RV01_SEED"); v != "" {
@@ -49,9 +55,9 @@ func rvRandomSeed(t *testing.T) uint64 {
 	}
 	var b [8]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		t.Fatalf("種を作れない: %v", err)
+		t.Fatalf("シードを作れない: %v", err)
 	}
-	// rapid は 0 を「種を自分で選ぶ」の意味に使うので、0 を避ける
+	// rapid は 0 を「シードを自分で選ぶ」の意味に使うので、0 を避ける
 	return binary.LittleEndian.Uint64(b[:]) | 1
 }
 
@@ -71,11 +77,11 @@ func setFlag(t *testing.T, name, value string) {
 // rvRandomOp は、今の状態でできる操作を 1 つ選んで当てる。
 func rvRandomOp(rt *rapid.T, r *rvRepo) string {
 	var ops []string
-	// 約束・用語・機能のどれを変えるかを先に選び、その中から項目を選ぶ。項目の全体から選ぶと、数の多い種類に偏り、
-	// レビュー単位がブランチのときに用語や機能の削除がほとんど出ない種が出たため
+	// 項目の種類のどれを変えるかを先に選び、その中から項目を選ぶ。項目の全体から選ぶと、数の多い種類に偏り、
+	// レビュー単位がブランチのときに用語や機能の削除がほとんど出ないシードが出たため
 	var present, absent []string
 	presentKinds := map[string][]string{}
-	for _, kind := range []string{"claim", "term", "feature"} {
+	for _, kind := range rvItemKinds {
 		for _, id := range rvIDs(kind) {
 			if _, ok := r.state.items[id]; ok {
 				present = append(present, id)
@@ -87,7 +93,7 @@ func rvRandomOp(rt *rapid.T, r *rvRepo) string {
 	}
 	pickPresent := func(label string) string {
 		var kinds []string
-		for _, k := range []string{"claim", "term", "feature"} {
+		for _, k := range rvItemKinds {
 			if len(presentKinds[k]) > 0 {
 				kinds = append(kinds, k)
 			}
@@ -108,7 +114,7 @@ func rvRandomOp(rt *rapid.T, r *rvRepo) string {
 	}
 	ops = append(ops, "addFile", "reformat")
 	if len(files) > 0 {
-		// 名前の変更は、分かれた点より前からあるファイルに、変更なしで当たらないと一覧に出ないので、ほかより多く選ぶ
+		// 名前の変更は、マージベースより前からある、変更のないファイルで起きないと一覧に出ないので、ほかより多く選ぶ
 		ops = append(ops, "changeFile", "deleteFile", "renameFile", "renameFile", "renameFile")
 	}
 	op := rapid.SampledFrom(ops).Draw(rt, "操作")
@@ -185,7 +191,8 @@ func TestRV01の操作の列をリポジトリに当てると期待する一覧�
 }
 
 // rvCompare は、作った一時的なリポジトリ（r）と期待する一覧を受け取り、vanda の一覧と比べる。
-// 書きかけの変更があるときは、レビュー単位がブランチのときだけで 1 度呼び（stories は nil）、コミットした後に両方のレビュー単位で呼ぶ。
+// 書きかけの変更があるときは、レビュー単位がブランチのときだけで 1 度呼び（stories は nil。branch は書きかけを含まない）、
+// コミットした後に両方のレビュー単位で呼ぶ。
 type rvCompare func(rt *rapid.T, bin string, r *rvRepo, branch map[rvEntry]bool, stories map[string]map[rvEntry]bool)
 
 // runRV01Random は、無作為な操作の列を当てたリポジトリを作り、期待する一覧を数える。compare があれば、vanda の一覧と比べる。
@@ -196,11 +203,11 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 		t.Fatal(err)
 	}
 	seed := rvRandomSeed(t)
-	t.Logf("種: VANDA_RV01_SEED=%d", seed)
+	t.Logf("シード: VANDA_RV01_SEED=%d", seed)
 	setFlag(t, "rapid.seed", strconv.FormatUint(seed, 10))
 	checks := envInt(t, "VANDA_RV01_CHECKS", 100)
 	setFlag(t, "rapid.checks", strconv.Itoa(checks))
-	// 落ちたときに rapid が testdata/rapid に書くファイルを作らせない。再現には、記録に出した種を使う
+	// 落ちたときに rapid が testdata/rapid に書くファイルを作らせない。再現には、記録に出したシードを使う
 	setFlag(t, "rapid.nofailfile", "true")
 	tmp := t.TempDir()
 	// 一覧の期待値に、どの変化が何回出たか。生成が偏って、確かめていない変化がないかを記録に出す
@@ -219,17 +226,19 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 		if t.Failed() || checks < 100 {
 			return
 		}
-		// 下限は、100 回の実行を 112 通りの種で数えた、組ごとの回数の最小のおよそ 3 分の 1。種によってたまたま下回らないようにする。
-		// 数えた最小（平均）: レビュー単位がブランチのときの種類と変化の組でいちばん少ないのは機能の削除の 6（16.9）、ブランチのときの名前の変更は 19（30.6）、
-		// ストーリーのときの名前の変更は 17（29.0）、ストーリーのときのほかの組は 79（103.5。変更）以上。
+		// 下限は、100 回の実行をいくつものシードで数えた、組ごとの回数の最小より、十分に小さくする。シードによってたまたま下回らないようにする。
+		// 項目の種類が 3 つ（仕様・用語・機能）の時に 112 通りのシードで数えた最小（平均）: ブランチのときの名前の変更は 19（30.6）、
+		// ストーリーのときの組は 79（103.5。変更）以上。名前の変更は、古い場所の削除と新しい場所の追加の 2 件として出るようになった後も、
+		// 同じ中身の削除と追加の組として数える。
+		// 性質と前提を足して種類が 5 つになった後に 21 通りのシードで数えた、レビュー単位がブランチのときの種類と変化の組の最小（平均）は、
+		// 機能の削除の 4（9.8）、前提の削除の 5（9.9）。種類が増えた分だけ 1 つの組の回数が減ったので、組ごとの下限は 1（1 度も出ないことだけを防ぐ）にした。
 		// 生成が偏って、ある変化を確かめないまま通るのを防ぐ
-		for _, kind := range []string{"claim", "term", "feature", "file"} {
+		for _, kind := range append(append([]string{}, rvItemKinds...), "file") {
 			for _, change := range []string{"added", "modified", "deleted"} {
-				atLeast(t, seen, "ブランチ/"+kind+"/"+change, 2)
+				atLeast(t, seen, "ブランチ/"+kind+"/"+change, 1)
 			}
 		}
-		atLeast(t, seen, "ブランチ/file/renamed", 6)
-		atLeast(t, seen, "ストーリー/renamed", 5)
+		atLeast(t, seen, "ブランチ/名前を変えたファイル（同じ中身の削除と追加）", 6)
 		for _, change := range []string{"added", "modified", "deleted", "ほかのストーリー"} {
 			atLeast(t, seen, "ストーリー/"+change, 25)
 		}
@@ -249,8 +258,8 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 			}
 		}()
 
-		// 変更・削除・名前の変更が一覧に出るには、分かれた点より前からあるものが要るので、はじめにいくつか置く
-		for _, kind := range []string{"claim", "term", "feature"} {
+		// 変更・削除・名前の変更が一覧に出るには、マージベースより前からあるものが要るので、はじめにいくつか置く
+		for _, kind := range rvItemKinds {
 			for _, id := range rvIDs(kind) {
 				if rapid.Bool().Draw(rt, "はじめに置く項目か") {
 					r.addItem(kind, id, rapid.IntRange(0, rvPromiseFiles-1).Draw(rt, "ファイル"))
@@ -267,17 +276,13 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 		r.newBranch("story")
 		rvRandomOps(rt, r, "story", 6, false, &log)
 		r.switchTo("main")
-		rvRandomOps(rt, r, "分かれた後の main", 4, false, &log)
+		rvRandomOps(rt, r, "マージベースより後の main", 4, false, &log)
 		r.switchTo("story")
 		rvRandomOps(rt, r, "story", 8, true, &log)
 
-		dirtyBranch := r.branchView("main")
+		// 書きかけの変更があっても、一覧は HEAD のコミットの中身だけで決まる
 		if compare != nil && r.dirty {
-			compare(rt, bin, r, dirtyBranch, nil)
-		}
-		branch := dirtyBranch
-		for e := range branch {
-			seen["ブランチ/"+e.Kind+"/"+e.Change]++
+			compare(rt, bin, r, r.branchView("main"), nil)
 		}
 		shape(rt, bin, root)
 
@@ -286,6 +291,11 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 			r.commit(story)
 			log = append(log, "残りをコミット "+story)
 		}
+		branch := r.branchView("main")
+		for e := range branch {
+			seen["ブランチ/"+e.Kind+"/"+e.Change]++
+		}
+		seen["ブランチ/名前を変えたファイル（同じ中身の削除と追加）"] += rvRenamedPairs(rvKeyed(r.mergeBase("main").state), rvKeyed(r.head().state), branch)
 		stories := map[string]map[rvEntry]bool{}
 		for _, s := range rvStories {
 			if s == "" {
@@ -299,13 +309,28 @@ func runRV01Random(t *testing.T, compare rvCompare) {
 				}
 			}
 		}
-		if again := r.branchView("main"); rvDiffEntries(branch, again) != "" {
-			rt.Fatalf("コミットしただけで、レビュー単位がブランチのときの期待値が変わった\n%s", rvDiffEntries(branch, again))
-		}
 		if compare != nil {
 			compare(rt, bin, r, branch, stories)
 		}
 	})
+}
+
+// rvRenamedPairs は、一覧の、ファイルの追加のうち、比べる元（base）での中身が同じファイルの削除と組になるものの数を返す。
+// 名前を変えたファイルが一覧に出たことを数えるためだけに使う。
+func rvRenamedPairs(base, cur map[string]rvVal, list map[rvEntry]bool) int {
+	n := 0
+	for a := range list {
+		if a.Kind != "file" || a.Change != "added" {
+			continue
+		}
+		for d := range list {
+			if d.Kind == "file" && d.Change == "deleted" && base["file:"+d.Key].body == cur["file:"+a.Key].body {
+				n++
+				break
+			}
+		}
+	}
+	return n
 }
 
 func atLeast(t *testing.T, seen map[string]int, key string, min int) {
@@ -315,7 +340,7 @@ func atLeast(t *testing.T, seen map[string]int, key string, min int) {
 	}
 }
 
-// shape は、書き出した約束リストが、段 1 の約束リストの形の審査を通ることを確かめる。
+// shape は、書き出した約束リストが、段 1 の約束リストの形のチェックを通ることを確かめる。
 // 通らない約束リストでは、一覧が出なくても vanda の誤りとは言えないため。
 func shape(t fataler, bin, root string) {
 	writeFile(t, root, ".vanda/checks/shape.toml", "[[check]]\nname = \"promise-list-shape\"\nscope = \"all\"\n")
@@ -327,6 +352,6 @@ func shape(t fataler, bin, root string) {
 	cmd := exec.Command(bin, "check", ".vanda/checks/shape.toml")
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("書き出した約束リストが、約束リストの形の審査を通らない: %v\n%s", err, out)
+		t.Fatalf("書き出した約束リストが、約束リストの形のチェックを通らない: %v\n%s", err, out)
 	}
 }

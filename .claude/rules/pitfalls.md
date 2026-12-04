@@ -5,11 +5,11 @@ paths:
 
 # 失敗しやすいこと（`docs/pitfalls.jsonl`）の足し方・直し方・消し方
 
-決めるのは PO。開発者とテスト担当は、このファイルを直接書き換えず、報告に候補として書く。監督が下の基準で確かめ、PO に出し、決まったら書く。
+決めるのはオーナー。実装担当とテスト担当は、このファイルを直接書き換えず、報告に候補として書く。報告を受けた側が下の基準で確かめ、オーナーに出し、決まったら書く。
 
 ## 形
 
-1 行に 1 つの JSON。`id`・`category`・`trigger`（どんな変更のときに当たるか）・`question`（確かめる問い）・`background`（実際に起きたこと）。`category` は、見落とすと何が起きるかで決める。重い方から security・data・release・regression・spec・performance・maintainability で、複数に当たれば重い方にする。
+1 行に 1 つの JSON。`id`・`category`・`trigger`（どんな変更のときにマッチするか）・`question`（確かめる問い）・`background`（実際に起きたこと）。`category` は、見落とすと何が起きるかで決める。重い方から security・data・release・regression・spec・performance・maintainability で、複数に当たれば重い方にする。
 
 ## 足す
 

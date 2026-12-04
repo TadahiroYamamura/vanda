@@ -1,120 +1,140 @@
-# CMD-10 約束リストの形: ID は英小文字・数字をハイフンでつないだ形で、用語・機能・約束を通して重ならない。
-# 重なりは、表の組み合わせ（同じ表どうし、違う表どうし）を全部回す。分けたファイルをまたいでも重ならない。
-# 重なったときは、後のほうの行を指し、前の場所（行）をメッセージに書く。前の場所の書き方は決め打ちしない。ファイルは名前の順に読むものとした（one.toml が前）。
+# CMD-10 約束リストの形: ID は英小文字・数字をハイフンでつないだ形で、用語・機能・仕様を通して重複しない。
+# @vanda:evidence mistakes-reported-with-fix
+# 重複は、表の組み合わせ（同じ表どうし、違う表どうし）を全部回す。分けたファイルをまたいでも重複しない。
+# 重複したときは、後のほうの行を指し、前の場所（行）をメッセージに書く。前の場所の書き方は決め打ちしない。ファイルは名前の順に読むものとした（one.toml が前）。
 
 exec git init -q -b main
 expand .vanda/config.toml
 
 # 英小文字で始まり、英小文字・数字をハイフンでつないだ ID なら通る
 cp cases/good-ids.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
-# 約束の ID の形が誤り（upper）
-cp cases/bad-id-claim-upper.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（upper）
+cp cases/bad-id-spec-upper.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（underscore）
-cp cases/bad-id-claim-underscore.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（underscore）
+cp cases/bad-id-spec-underscore.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（leading-hyphen）
-cp cases/bad-id-claim-leading-hyphen.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（leading-hyphen）
+cp cases/bad-id-spec-leading-hyphen.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（trailing-hyphen）
-cp cases/bad-id-claim-trailing-hyphen.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（trailing-hyphen）
+cp cases/bad-id-spec-trailing-hyphen.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（double-hyphen）
-cp cases/bad-id-claim-double-hyphen.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（double-hyphen）
+cp cases/bad-id-spec-double-hyphen.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（space）
-cp cases/bad-id-claim-space.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（space）
+cp cases/bad-id-spec-space.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（non-ascii）
-cp cases/bad-id-claim-non-ascii.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（non-ascii）
+cp cases/bad-id-spec-non-ascii.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（empty）
-cp cases/bad-id-claim-empty.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（empty）
+cp cases/bad-id-spec-empty.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
-# 約束の ID の形が誤り（leading-digit）
-cp cases/bad-id-claim-leading-digit.toml .vanda/promises.toml
+# 仕様の ID の形が誤り（leading-digit）
+cp cases/bad-id-spec-leading-digit.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:13: '
+stderr 'promises\.toml:14: '
 ! stderr '(?m)^panic: '
 
 # term の ID の形が誤り（upper）
 cp cases/bad-id-term-upper.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml:2: '
 ! stderr '(?m)^panic: '
 
 # feature の ID の形が誤り（upper）
 cp cases/bad-id-feature-upper.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml:7: '
 ! stderr '(?m)^panic: '
 
-# ID が重なる（term-term）
+# ID が重複する（term-term）
 cp cases/dup-term-term.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task.*\b2\b'
+stderr 'promises\.toml:28: .*task.*\b2\b'
 ! stderr '(?m)^panic: '
 
-# ID が重なる（feature-feature）
+# ID が重複する（feature-feature）
 cp cases/dup-feature-feature.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task-add.*\b7\b'
+stderr 'promises\.toml:28: .*task-add.*\b7\b'
 ! stderr '(?m)^panic: '
 
-# ID が重なる（claim-claim）
-cp cases/dup-claim-claim.toml .vanda/promises.toml
+# ID が重複する（spec-spec）
+cp cases/dup-spec-spec.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task-id-unique.*\b13\b'
+stderr 'promises\.toml:28: .*task-id-unique.*\b14\b'
 ! stderr '(?m)^panic: '
 
-# ID が重なる（term-feature）
+# ID が重複する（term-feature）
 cp cases/dup-term-feature.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task.*\b2\b'
+stderr 'promises\.toml:28: .*task.*\b2\b'
 ! stderr '(?m)^panic: '
 
-# ID が重なる（term-claim）
-cp cases/dup-term-claim.toml .vanda/promises.toml
+# ID が重複する（term-spec）
+cp cases/dup-term-spec.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task.*\b2\b'
+stderr 'promises\.toml:28: .*task.*\b2\b'
 ! stderr '(?m)^panic: '
 
-# ID が重なる（feature-claim）
-cp cases/dup-feature-claim.toml .vanda/promises.toml
+# ID が重複する（feature-spec）
+cp cases/dup-feature-spec.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
-stderr 'promises\.toml:27: .*task-add.*\b7\b'
+stderr 'promises\.toml:28: .*task-add.*\b7\b'
 ! stderr '(?m)^panic: '
 
-# 分けたファイルをまたいで ID が重なる
+# 分けたファイルをまたいで ID が重複する
 cp cases/config-split.toml .vanda/config.toml
 expand .vanda/config.toml
 rm .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'two\.toml:2: .*task.*one\.toml'
 ! stderr '(?m)^panic: '
@@ -152,20 +172,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/good-ids.toml --
 [[term]]
 id = "task"
@@ -192,21 +217,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-upper.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-upper.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -217,21 +247,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "Task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-underscore.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-underscore.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -242,21 +277,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task_id_unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-leading-hyphen.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-leading-hyphen.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -267,21 +307,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "-task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-trailing-hyphen.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-trailing-hyphen.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -292,21 +337,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique-"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-double-hyphen.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-double-hyphen.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -317,21 +367,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task--id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-space.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-space.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -342,21 +397,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task id unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-non-ascii.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-non-ascii.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -367,21 +427,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "タスク"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-empty.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-empty.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -392,21 +457,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = ""
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- cases/bad-id-claim-leading-digit.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/bad-id-spec-leading-digit.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -417,20 +487,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "1-task-id"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/bad-id-term-upper.toml --
 [[term]]
 id = "Task"
@@ -442,20 +517,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/bad-id-feature-upper.toml --
 [[term]]
 id = "task"
@@ -467,20 +547,25 @@ id = "Task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["Task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/dup-term-term.toml --
 [[term]]
 id = "task"
@@ -492,17 +577,18 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
@@ -511,6 +597,10 @@ detail = "task_test.go"
 id = "task"
 name = "別の用語"
 definition = "別の定義"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/dup-feature-feature.toml --
 [[term]]
 id = "task"
@@ -522,17 +612,18 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
@@ -542,7 +633,12 @@ id = "task-add"
 name = "別の機能"
 definition = "別の定義"
 core = false
--- cases/dup-claim-claim.toml --
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/dup-spec-spec.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -553,34 +649,39 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "別の文"
 rationale = "別の理由"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "other_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/dup-term-feature.toml --
 [[term]]
 id = "task"
@@ -592,17 +693,18 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task", "task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
@@ -612,7 +714,12 @@ id = "task"
 name = "別の機能"
 definition = "別の定義"
 core = false
--- cases/dup-term-claim.toml --
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/dup-term-spec.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -623,35 +730,40 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
 
-[[claim]]
+[[spec]]
 id = "task"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "別の文"
 rationale = "別の理由"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "other_test.go"
--- cases/dup-feature-claim.toml --
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
+-- cases/dup-feature-spec.toml --
 [[term]]
 id = "task"
 name = "タスク"
@@ -662,34 +774,39 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
 
-[[claim]]
+[[spec]]
 id = "task-add"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "別の文"
 rationale = "別の理由"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "other_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/config-split.toml --
 version = "${VANDA_VERSION}"
 promises = [".vanda/promises/*.toml"]
@@ -719,20 +836,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- .vanda/promises/two.toml --
 [[term]]
 id = "task"

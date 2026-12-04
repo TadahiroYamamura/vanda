@@ -30,7 +30,22 @@ type Doc struct {
 
 // Load は、root の下の file を読む。読めなければ、エラーを errs に足して nil を返す。
 func Load(root, file string, errs *[]diag.Error) *Doc {
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+	return LoadWith(OSReader(root), file, errs)
+}
+
+// Reader は、リポジトリの直下からの場所のファイルの中身を返す。ないときは fs.ErrNotExist を包んだエラーを返す。
+type Reader func(file string) ([]byte, error)
+
+// OSReader は、root の下の作業ツリーのファイルを読む Reader。
+func OSReader(root string) Reader {
+	return func(file string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+	}
+}
+
+// LoadWith は、read で file を読む。読めなければ、エラーを errs に足して nil を返す。
+func LoadWith(read Reader, file string, errs *[]diag.Error) *Doc {
+	src, err := read(file)
 	if err != nil {
 		what := "ファイルを読めません（" + err.Error() + "）"
 		fix := "ファイルの場所と、読む権限を確かめてください"
@@ -161,7 +176,25 @@ func (t *Table) Bool(key string, required bool) (bool, bool) {
 	return b, true
 }
 
-// Time は、時差の付いた日時の項目を返す。
+// Int は、整数の項目を返す。
+func (t *Table) Int(key string, required bool) (int64, bool) {
+	t.used[key] = true
+	v, ok := t.M[key]
+	if !ok {
+		if required {
+			t.missing(key, key+" = 1")
+		}
+		return 0, false
+	}
+	n, ok := v.(int64)
+	if !ok {
+		t.ErrAt(key, key+" が整数ではありません", key+" = 30 のように、整数で書いてください")
+		return 0, false
+	}
+	return n, true
+}
+
+// Time は、タイムゾーン付きの日時の項目を返す。
 func (t *Table) Time(key string, required bool) (time.Time, bool) {
 	t.used[key] = true
 	v, ok := t.M[key]
@@ -173,13 +206,13 @@ func (t *Table) Time(key string, required bool) (time.Time, bool) {
 	}
 	tm, ok := v.(time.Time)
 	if !ok {
-		t.ErrAt(key, key+" が日時ではありません", key+" = 2026-10-31T12:00:00+09:00 のように、時差の付いた日時で書いてください")
+		t.ErrAt(key, key+" が日時ではありません", key+" = 2026-10-31T12:00:00+09:00 のように、タイムゾーン付きの日時で書いてください")
 		return time.Time{}, false
 	}
-	// BurntSushi/toml は、時差のない日時・日付・時刻を、この名前の時間帯で返す
+	// BurntSushi/toml は、タイムゾーンのない日時・日付・時刻を、この名前の時間帯で返す
 	switch tm.Location().String() {
 	case "datetime-local", "date-local", "time-local":
-		t.ErrAt(key, key+" に時差がありません", key+" = 2026-10-31T12:00:00+09:00 のように、時差（+09:00 や Z）を付けてください")
+		t.ErrAt(key, key+" にタイムゾーンがありません", key+" = 2026-10-31T12:00:00+09:00 のように、タイムゾーン（+09:00 や Z）を付けてください")
 		return time.Time{}, false
 	}
 	return tm, true
@@ -212,7 +245,7 @@ func (t *Table) Strs(key string, required bool) ([]string, bool) {
 	return out, true
 }
 
-// Tables は、表の配列（`[[key]]`）の項目を、要素ごとの Table にして返す。label は要素の名前（例: "claim"）。
+// Tables は、表の配列（`[[key]]`）の項目を、要素ごとの Table にして返す。label は要素の名前（例: "spec"）。
 func (t *Table) Tables(key string, required bool) ([]*Table, bool) {
 	t.used[key] = true
 	v, ok := t.M[key]
@@ -278,7 +311,7 @@ func (t *Table) Unknown(allowed string) {
 	}
 }
 
-// header は、場所の書き方から要素の添字を除き、TOML の見出しの名前にする（例: claim[0].evidence → claim.evidence）。
+// header は、場所の書き方から要素のインデックスを除き、TOML の見出しの名前にする（例: spec[0].evidence → spec.evidence）。
 func header(path string) string {
 	var b strings.Builder
 	skip := false

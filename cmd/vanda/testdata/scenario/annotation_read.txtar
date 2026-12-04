@@ -1,6 +1,7 @@
 # アノテーションの読み取り: 6 つの種類 × Go・シナリオ（txtar）・TLA+・SQL を全部回す。
-# 書ける組み合わせ（Go: evidence・sensor、txtar: evidence、TLA+: term・feature・claim・internal、SQL: evidence）は、
-# 約束リストにない ID（no-such-id）を指すと、アノテーションのつながりの審査がその行で止まることで、読んだことを確かめる。
+# @vanda:evidence annotations-link-evidence
+# 書ける組み合わせ（Go: evidence・sensor、txtar: evidence、TLA+: term・feature・spec・internal、SQL: evidence）は、
+# 約束リストにない ID（no-such-id）を指すと、アノテーションのつながりのチェックがその行で止まることで、読んだことを確かめる。
 # 書けない組み合わせは、種類に合う ID を書いても、その行で止まる。
 #
 # TLA+ の internal を読めたことと、付いているものの名前は、単体テスト（internal/annotation）で確かめる。
@@ -10,176 +11,200 @@ expand .vanda/config.toml
 unquote scenarios/add.txtar
 
 # 元のファイルでは通る
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
-# go では @vanda:term を書けないので、その行で止まる
+# go では `@vanda:term` を書けないので、その行で止まる
 cp cases/go-term.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# go では @vanda:feature を書けないので、その行で止まる
+# go では `@vanda:feature` を書けないので、その行で止まる
 cp cases/go-feature.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# go では @vanda:claim を書けないので、その行で止まる
-cp cases/go-claim.case task.go
+# go では `@vanda:spec` を書けないので、その行で止まる
+cp cases/go-spec.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# go では @vanda:internal を書けないので、その行で止まる
+# go では `@vanda:internal` を書けないので、その行で止まる
 cp cases/go-internal.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# go の @vanda:evidence を読む（約束リストにない ID を指すと、その行で止まる）
+# go の `@vanda:evidence` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/go-evidence.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# go の @vanda:sensor を読む（約束リストにない ID を指すと、その行で止まる）
+# go の `@vanda:sensor` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/go-sensor.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: '
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# txtar では @vanda:term を書けないので、その行で止まる
+# txtar では `@vanda:term` を書けないので、その行で止まる
 cp cases/txtar-term.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# txtar では @vanda:feature を書けないので、その行で止まる
+# txtar では `@vanda:feature` を書けないので、その行で止まる
 cp cases/txtar-feature.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# txtar では @vanda:claim を書けないので、その行で止まる
-cp cases/txtar-claim.case scenarios/add.txtar
+# txtar では `@vanda:spec` を書けないので、その行で止まる
+cp cases/txtar-spec.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# txtar では @vanda:internal を書けないので、その行で止まる
+# txtar では `@vanda:internal` を書けないので、その行で止まる
 cp cases/txtar-internal.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# txtar の @vanda:evidence を読む（約束リストにない ID を指すと、その行で止まる）
+# txtar の `@vanda:evidence` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/txtar-evidence.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# txtar では @vanda:sensor を書けないので、その行で止まる
+# txtar では `@vanda:sensor` を書けないので、その行で止まる
 cp cases/txtar-sensor.case scenarios/add.txtar
 unquote scenarios/add.txtar
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'scenarios/add\.txtar:1: '
 ! stderr '(?m)^panic: '
 cp orig/add.txtar.orig scenarios/add.txtar
 unquote scenarios/add.txtar
 
-# tla の @vanda:term を読む（約束リストにない ID を指すと、その行で止まる）
+# tla の `@vanda:term` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/tla-term.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# tla の @vanda:feature を読む（約束リストにない ID を指すと、その行で止まる）
+# tla の `@vanda:feature` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/tla-feature.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# tla の @vanda:claim を読む（約束リストにない ID を指すと、その行で止まる）
-cp cases/tla-claim.case spec/Task.tla
+# tla の `@vanda:spec` を読む（約束リストにない ID を指すと、その行で止まる）
+cp cases/tla-spec.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# tla では @vanda:evidence を書けないので、その行で止まる
+# tla では `@vanda:evidence` を書けないので、その行で止まる
 cp cases/tla-evidence.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# tla では @vanda:sensor を書けないので、その行で止まる
+# tla では `@vanda:sensor` を書けないので、その行で止まる
 cp cases/tla-sensor.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# sql では @vanda:term を書けないので、その行で止まる
+# sql では `@vanda:term` を書けないので、その行で止まる
 cp cases/sql-term.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
 cp orig/schema.sql.orig db/schema.sql
 
-# sql では @vanda:feature を書けないので、その行で止まる
+# sql では `@vanda:feature` を書けないので、その行で止まる
 cp cases/sql-feature.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
 cp orig/schema.sql.orig db/schema.sql
 
-# sql では @vanda:claim を書けないので、その行で止まる
-cp cases/sql-claim.case db/schema.sql
+# sql では `@vanda:spec` を書けないので、その行で止まる
+cp cases/sql-spec.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
 cp orig/schema.sql.orig db/schema.sql
 
-# sql では @vanda:internal を書けないので、その行で止まる
+# sql では `@vanda:internal` を書けないので、その行で止まる
 cp cases/sql-internal.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
 cp orig/schema.sql.orig db/schema.sql
 
-# sql の @vanda:evidence を読む（約束リストにない ID を指すと、その行で止まる）
+# sql の `@vanda:evidence` を読む（約束リストにない ID を指すと、その行で止まる）
 cp cases/sql-evidence.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
 cp orig/schema.sql.orig db/schema.sql
 
-# sql では @vanda:sensor を書けないので、その行で止まる
+# sql では `@vanda:sensor` を書けないので、その行で止まる
 cp cases/sql-sensor.case db/schema.sql
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'db/schema\.sql:1: '
 ! stderr '(?m)^panic: '
@@ -187,6 +212,7 @@ cp orig/schema.sql.orig db/schema.sql
 
 # tla の (* *) の中のアノテーションも読む
 cp cases/tla-block.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: '
 ! stderr '(?m)^panic: '
@@ -203,18 +229,19 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["**/*.go"]
 adapter = "go"
-
+types = ["unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"]
 [[annotation]]
 paths = ["scenarios/**/*.txtar"]
 adapter = "txtar"
-
+types = ["scenario-test"]
 [[annotation]]
 paths = ["spec/**/*.tla"]
 adapter = "tla"
-
+types = ["model-check"]
 [[annotation]]
 paths = ["db/**/*.sql"]
 adapter = "sql"
+types = ["guardrail"]
 -- .vanda/checks/links.toml --
 [[check]]
 name = "annotation-links"
@@ -230,17 +257,22 @@ definition = "利用者がやること"
 id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- task.go --
 package task
 
@@ -271,7 +303,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -310,7 +342,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -335,13 +367,13 @@ type Task struct{ ID string }
 
 // @vanda:feature task-add
 func Add(ids []string, id string) ([]string, error) { return append(ids, id), nil }
--- cases/go-claim.case --
+-- cases/go-spec.case --
 package task
 
 // Task は利用者がやること。
 type Task struct{ ID string }
 
-// @vanda:claim task-id-unique
+// @vanda:spec task-id-unique
 func Add(ids []string, id string) ([]string, error) { return append(ids, id), nil }
 -- cases/go-internal.case --
 package task
@@ -377,8 +409,8 @@ func Add(ids []string, id string) ([]string, error) { return append(ids, id), ni
 >exec echo add
 >-- out.txt --
 >add
--- cases/txtar-claim.case --
-># @vanda:claim task-id-unique
+-- cases/txtar-spec.case --
+># @vanda:spec task-id-unique
 >exec echo add
 >-- out.txt --
 >add
@@ -407,7 +439,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:term no-such-id
@@ -423,13 +455,13 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature no-such-id
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
--- cases/tla-claim.case --
+-- cases/tla-spec.case --
 ---- MODULE Task ----
 \* @vanda:term task
 TaskIds == {"t1", "t2"}
@@ -439,10 +471,10 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
-\* @vanda:claim no-such-id
+\* @vanda:spec no-such-id
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
 -- cases/tla-evidence.case --
@@ -455,7 +487,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:evidence task-id-unique
@@ -471,7 +503,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:sensor task-id-unique
@@ -483,8 +515,8 @@ CREATE TABLE task (id TEXT PRIMARY KEY);
 -- cases/sql-feature.case --
 -- @vanda:feature task-add
 CREATE TABLE task (id TEXT PRIMARY KEY);
--- cases/sql-claim.case --
--- @vanda:claim task-id-unique
+-- cases/sql-spec.case --
+-- @vanda:spec task-id-unique
 CREATE TABLE task (id TEXT PRIMARY KEY);
 -- cases/sql-internal.case --
 -- @vanda:internal 仕様の中だけで使う
@@ -505,7 +537,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 (* @vanda:feature no-such-id *)

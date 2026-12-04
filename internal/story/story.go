@@ -1,14 +1,14 @@
-// Package story は、ストーリーの置き場所（CM-08）から、ストーリーの題・本文・添付ファイルへのリンクを読む。
+// Package story は、ストーリーストア（CM-08）から、ストーリーの題・本文・添付ファイルへのリンクを読む。
 package story
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -32,7 +32,7 @@ type Attachment struct {
 	URL  string `json:"url"`
 }
 
-// Error は、読めなかった理由と、API で返す HTTP の状態コード。
+// Error は、読めなかった理由と、API で返す HTTP のステータスコード。
 type Error struct {
 	Status  int
 	Message string
@@ -48,20 +48,20 @@ func storeErr(msg, fix string) *Error {
 
 const timeout = 20 * time.Second
 
-// AdapterInfo は、組込みのストーリーの置き場所のアダプタ。vanda init の選択肢と、ID の書き方の既定に使う
+// AdapterInfo は、組み込みのストーリーストアのアダプタ。vanda init の選択肢と、ID の書き方の既定に使う
 type AdapterInfo struct {
 	Name  string // 設定の [story] の adapter に書く名前
-	Title string // 画面や問いかけに出す名前
-	// DefaultIDPattern は、コミットのメッセージの中のストーリーの ID の書き方の既定
+	Title string // 画面や質問に出す名前
+	// DefaultIDPattern は、ストーリーの ID の書き方（コミットの Story: のトレーラーの値にマッチさせる）の既定
 	DefaultIDPattern string
 }
 
-// Builtins は、組込みのストーリーの置き場所のアダプタの一覧。アダプタを足したら、ここにも足す
+// Builtins は、組み込みのストーリーストアのアダプタの一覧。アダプタを足したら、ここにも足す
 var Builtins = []AdapterInfo{
 	{Name: "github", Title: "GitHub Issues", DefaultIDPattern: config.DefaultIDPattern},
 }
 
-// Read は、ストーリー id を、設定の置き場所から読む。
+// Read は、ストーリー id を、設定のストーリーストアから読む。
 func Read(root string, cfg *config.Config, id string) (*Story, *Error) {
 	if cfg.IDFull == nil || !cfg.IDFull.MatchString(id) {
 		return nil, &Error{Status: http.StatusBadRequest, Message: fmt.Sprintf("ストーリーの ID %s が、書き方（%s）に合いません。", id, cfg.IDPattern), Fix: "設定の id_pattern に合う ID を渡してください。"}
@@ -72,32 +72,55 @@ func Read(root string, cfg *config.Config, id string) (*Story, *Error) {
 	case cfg.Story.Adapter == "github":
 		return readGitHub(cfg.Story, id)
 	}
-	return nil, &Error{Status: http.StatusNotFound, Message: "ストーリーの置き場所が設定されていません。", Fix: `.vanda/config.toml の [story] に、adapter = "github" と repository を書くか、.vanda/adapters/ に置いたアダプタの名前を adapter に書いてください。`}
+	return nil, &Error{Status: http.StatusNotFound, Message: "ストーリーストアが設定されていません。", Fix: `.vanda/config.toml の [story] に、adapter = "github" と repository を書くか、.vanda/adapters/ に置いたカスタムアダプタの名前を adapter に書いてください。`}
 }
 
-// Token は、GitHub の認証の鍵を、使うたびに読む。環境の変数 GH_TOKEN があればそれを、なければ gh auth token の出力を使う。
-func Token() (string, *Error) {
-	if t := os.Getenv("GH_TOKEN"); t != "" {
+// tokenSource は、api_url のホストに合うトークンの読み先（環境変数の名前と、gh auth token に渡すホスト）を返す。
+// api_url はチームで共有する設定に書くので、github.com のトークンを、設定に書かれたほかのホストへ送らないよう、ホストごとに読み先を分ける
+func tokenSource(apiURL string) (env, host string, err error) {
+	u, err := url.Parse(apiURL)
+	if err != nil || u.Host == "" {
+		return "", "", fmt.Errorf("api_url %q からホストを読めません", apiURL)
+	}
+	if strings.EqualFold(u.Host, "api.github.com") {
+		return "GH_TOKEN", "github.com", nil
+	}
+	return "GH_ENTERPRISE_TOKEN", u.Host, nil
+}
+
+// token は、トークンを、使うたびに環境変数 env から読み、なければ gh auth token --hostname host の出力を使う。
+// 見つからなければ（空も含む）、リクエストを送らないよう、ストーリーストアのエラーを返す。
+func token(env, host string) (string, *Error) {
+	if t := os.Getenv(env); t != "" {
 		return t, nil
 	}
+	fix := "環境変数 " + env + " にトークンを入れるか、gh auth login --hostname " + host + " でログインしてください（環境変数を変えたときは、vanda を起動し直してください）。"
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, "gh", "auth", "token")
+	cmd := exec.CommandContext(ctx, "gh", "auth", "token", "--hostname", host)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = err.Error()
 		}
-		return "", storeErr("GitHub の認証の鍵を読めません（gh auth token: "+msg+"）。", "gh auth login でログインするか、環境の変数 GH_TOKEN に鍵を入れて、vanda を起動し直してください。")
+		return "", storeErr("GitHub（"+host+"）のトークンが見つかりません（"+env+" がなく、gh auth token --hostname "+host+": "+msg+"）。", fix)
 	}
-	return strings.TrimSpace(stdout.String()), nil
+	t := strings.TrimSpace(stdout.String())
+	if t == "" {
+		return "", storeErr("GitHub（"+host+"）のトークンが見つかりません（"+env+" がなく、gh auth token --hostname "+host+" の出力が空です）。", fix)
+	}
+	return t, nil
 }
 
 // get は、GitHub の REST API を呼び、JSON を v に読む。404 は、notFound の誤りにする。
 func get(st config.StoryStore, path string, v any, notFound *Error) *Error {
-	token, e := Token()
+	env, host, err := tokenSource(st.APIURL)
+	if err != nil {
+		return storeErr("GitHub のトークンを選べません（"+err.Error()+"）。", ".vanda/config.toml の [story] の api_url を確かめてください。")
+	}
+	key, e := token(env, host)
 	if e != nil {
 		return e
 	}
@@ -106,12 +129,14 @@ func get(st config.StoryStore, path string, v any, notFound *Error) *Error {
 	url := st.APIURL + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return storeErr("GitHub への要求を作れません（"+err.Error()+"）。", ".vanda/config.toml の [story] の api_url と repository を確かめてください。")
+		return storeErr("GitHub へのリクエストを作れません（"+err.Error()+"）。", ".vanda/config.toml の [story] の api_url と repository を確かめてください。")
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Authorization", "Bearer "+key)
+	// http を認めるのは、サンドボックスなどで http の API に送ることがあるため。トークンが平文で流れることに気づけるよう、送るたびに知らせる
+	if strings.HasPrefix(strings.ToLower(st.APIURL), "http://") {
+		fmt.Fprintf(os.Stderr, "api_url（%s）が http:// で始まるため、GitHub のトークンを暗号化せずに送っています。暗号化して送るには、api_url を https:// にしてください。\n", st.APIURL)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -120,7 +145,7 @@ func get(st config.StoryStore, path string, v any, notFound *Error) *Error {
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 	if err != nil {
-		return storeErr("GitHub（"+url+"）の応答を読めません（"+err.Error()+"）。", "ネットワークを確かめてください。")
+		return storeErr("GitHub（"+url+"）のレスポンスを読めません（"+err.Error()+"）。", "ネットワークを確かめてください。")
 	}
 	switch {
 	case resp.StatusCode == http.StatusNotFound && notFound != nil:
@@ -135,12 +160,12 @@ func get(st config.StoryStore, path string, v any, notFound *Error) *Error {
 		}
 		fix := "GitHub が返した理由を確かめてください。"
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			fix = "gh auth login でログインし直すか、GH_TOKEN の鍵に、このリポジトリの Issues を読む権限があるかを確かめてください。"
+			fix = "gh auth login --hostname " + host + " でログインし直すか、" + env + " のトークンに、このリポジトリの Issues を読む権限があるかを確かめてください。"
 		}
 		return storeErr(fmt.Sprintf("GitHub（%s）が %d を返しました（%s）。", url, resp.StatusCode, reason), fix)
 	}
 	if err := json.Unmarshal(body, v); err != nil {
-		return storeErr("GitHub（"+url+"）の応答を JSON として読めません（"+err.Error()+"）。", "[story] の api_url が GitHub の REST API の URL かを確かめてください。")
+		return storeErr("GitHub（"+url+"）のレスポンスを JSON として読めません（"+err.Error()+"）。", "[story] の api_url が GitHub の REST API の URL かを確かめてください。")
 	}
 	return nil
 }
@@ -272,19 +297,19 @@ func readUser(root string, u *config.UserAdapter, id string) (*Story, *Error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		if e := u.StartError(root, err); e != nil {
-			return nil, storeErr("ストーリーの置き場所の"+e.What+"。", e.Fix+"。")
+			return nil, storeErr("ストーリーストアの"+e.What+"。", e.Fix+"。")
 		}
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = err.Error()
 		}
-		return nil, storeErr("ストーリーの置き場所の"+u.Label()+"が "+id+" を読めませんでした（"+msg+"）。", "アダプタが返した理由を確かめてください。")
+		return nil, storeErr("ストーリーストアの"+u.Label()+"が "+id+" を読めませんでした（"+msg+"）。", "アダプタが返した理由を確かめてください。")
 	}
 	var resp userResponse
 	dec := json.NewDecoder(&stdout)
 	dec.DisallowUnknownFields()
 	bad := func(what string) *Error {
-		return storeErr("ストーリーの置き場所の"+u.Label()+"が返した JSON の形が誤っています（"+what+"）。", "アダプタを docs/formats.md の形に合わせて直してください。")
+		return storeErr("ストーリーストアの"+u.Label()+"が返した JSON の形が誤っています（"+what+"）。", "アダプタを docs/formats.md の形に合わせて直してください。")
 	}
 	if err := dec.Decode(&resp); err != nil {
 		return nil, bad(err.Error())
@@ -308,29 +333,4 @@ func readUser(root string, u *config.UserAdapter, id string) (*Story, *Error) {
 		atts = append(atts, a)
 	}
 	return &Story{ID: id, Title: *resp.Title, Body: *resp.Body, URL: *resp.URL, Attachments: atts}, nil
-}
-
-// Check は、ストーリーの置き場所に繋がるかを確かめ、確かめたことを 1 文で返す（CMD-01）。置き場所が設定になければ、空の文を返す。
-func Check(root string, cfg *config.Config) (string, error) {
-	st := cfg.Story
-	switch {
-	case st.User != nil:
-		if e := st.User.Check(root); e != nil {
-			return "", fmt.Errorf("ストーリーの置き場所の%w", e)
-		}
-		return "ストーリーの置き場所の" + st.User.Label() + "があり、実行できます", nil
-	case st.Adapter == "github":
-		var repo struct {
-			HasIssues bool `json:"has_issues"`
-		}
-		notFound := storeErr("GitHub に "+st.Repository+" がないか、今の認証の鍵では見えません。", "[story] の repository と、鍵の権限を確かめてください。")
-		if e := get(st, "/repos/"+st.Repository, &repo, notFound); e != nil {
-			return "", e
-		}
-		if !repo.HasIssues {
-			return "", errors.New("GitHub の " + st.Repository + " で Issues が使えません。リポジトリの設定で Issues を有効にしてください。")
-		}
-		return "ストーリーの置き場所 GitHub Issues（" + st.Repository + "）に繋がりました", nil
-	}
-	return "", nil
 }

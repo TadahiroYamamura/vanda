@@ -7,18 +7,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"pgregory.net/rapid"
 )
 
-// CMD-10 約束リストの形: ID は用語・機能・約束を通し、分けたファイルをまたいでも重ならない。
-// 重なった ID の誤りは、後に出てきたほう（ファイルの場所の順、同じファイルなら行の順）の行を指す（docs/formats.md）。
+// CMD-10 約束リストの形: ID は性質・前提・用語・機能・仕様を通し、分けたファイルをまたいでも重複しない。
+// 重複した ID の誤りは、後に出てきたほう（ファイルの場所の順、同じファイルなら行の順）の行を指す（docs/formats.md）。
 // 無作為に作った約束リストで、vanda check が出す誤りの場所が、テストの中で数えた「後に出てきたもの」と一致することを確かめる。
 
 type overlapItem struct {
-	kind string // term・feature・claim
+	kind string // property・truth・term・feature・spec
 	id   string
 	file int
 }
@@ -28,7 +30,7 @@ type overlapLoc struct {
 	line int
 }
 
-// 重なりが起きやすいよう、ID は小さな集まりから選ぶ。base は重ならない用語で、約束の対象に使う。
+// 重複が起きやすいよう、ID は小さな集まりから選ぶ。base-property と base-feature は重複しない性質と機能で、refines の先に使う。
 var overlapIDs = []string{"a", "b", "c-1", "d2"}
 
 func renderOverlap(items []overlapItem, files int) (map[string]string, map[int]overlapLoc) {
@@ -50,10 +52,14 @@ func renderOverlap(items []overlapItem, files int) (map[string]string, map[int]o
 			locs[i] = overlapLoc{path, line}
 			write(fmt.Sprintf("id = %q\n", it.id))
 			switch it.kind {
-			case "term", "feature":
+			case "property", "truth":
+				write("statement = \"文\"\n")
+			case "term":
 				write("name = \"名前\"\ndefinition = \"定義\"\n")
-			case "claim":
-				write("subjects = [\"base\"]\nstatement = \"文\"\nlayers = [\"model\"]\n\n[[claim.evidence]]\nstage = \"test\"\ntype = \"unit-test\"\nlayers = [\"model\"]\n")
+			case "feature":
+				write("name = \"名前\"\ndefinition = \"定義\"\nrefines = [\"base-property\"]\n")
+			case "spec":
+				write("refines = [\"base-feature\"]\nstatement = \"文\"\nlayers = [\"model\"]\n\n[[spec.evidence]]\nstage = \"implementation\"\ntype = \"unit-test\"\nlayers = [\"model\"]\n")
 			}
 			write("\n")
 		}
@@ -86,8 +92,10 @@ func expectedOverlaps(items []overlapItem, locs map[int]overlapLoc) map[overlapL
 	return want
 }
 
-func Test分けたファイルをまたいでも重なったIDは後に出てきたものの場所だけを誤りにする(t *testing.T) {
-	t.Parallel()
+// @vanda:evidence mistakes-reported-with-fix
+func Test分けたファイルをまたいでも重複したIDは後に出てきたものの場所だけを誤りにする(t *testing.T) {
+	// t.Parallel() を呼ばない。rapid のシードはプロセスに 1 つのフラグなので、並行に動くほかのテストがフラグを書き換えると、
+	// 記録に出したシードと、実際に使ったシードが食い違う
 	bin := buildVanda(t)
 	version, err := runningVersion(bin)
 	if err != nil {
@@ -100,19 +108,22 @@ func Test分けたファイルをまたいでも重なったIDは後に出てき
 	fixed := map[string]string{
 		".vanda/config.toml":        fmt.Sprintf("version = %q\npromises = [\".vanda/promises/*.toml\"]\n\n[[layer]]\nid = \"model\"\nname = \"モデル\"\ndescription = \"判定と状態の変化\"\n", version),
 		".vanda/checks/shape.toml":  "[[check]]\nname = \"promise-list-shape\"\nscope = \"all\"\n",
-		".vanda/promises/base.toml": "[[term]]\nid = \"base\"\nname = \"もと\"\ndefinition = \"約束の対象\"\n",
+		".vanda/promises/base.toml": "[[property]]\nid = \"base-property\"\nstatement = \"もとの性質\"\n\n[[feature]]\nid = \"base-feature\"\nname = \"もと\"\ndefinition = \"refines の先\"\nrefines = [\"base-property\"]\n",
 	}
 	for path, src := range fixed {
 		writeFile(t, root, path, src)
 	}
 
-	// 落ちたときに rapid が testdata/rapid にファイルを書かないようにする。再現は、rapid が記録に出す種で行う
+	seed := rvRandomSeed(t)
+	t.Logf("シード: VANDA_RV01_SEED=%d", seed)
+	setFlag(t, "rapid.seed", strconv.FormatUint(seed, 10))
+	// 落ちたときに rapid が testdata/rapid にファイルを書かないようにする。再現は、記録に出したシードで行う
 	setFlag(t, "rapid.nofailfile", "true")
 	rapid.Check(t, func(rt *rapid.T) {
 		files := rapid.IntRange(1, 3).Draw(rt, "ファイルの数")
 		items := rapid.SliceOfN(rapid.Custom(func(rt *rapid.T) overlapItem {
 			return overlapItem{
-				kind: rapid.SampledFrom([]string{"term", "feature", "claim"}).Draw(rt, "表"),
+				kind: rapid.SampledFrom([]string{"property", "truth", "term", "feature", "spec"}).Draw(rt, "表"),
 				id:   rapid.SampledFrom(overlapIDs).Draw(rt, "ID"),
 				file: rapid.IntRange(0, files-1).Draw(rt, "ファイル"),
 			}
@@ -129,6 +140,8 @@ func Test分けたファイルをまたいでも重なったIDは後に出てき
 		}
 		want := expectedOverlaps(items, locs)
 
+		// チェックは HEAD のコミットの中身だけを読む
+		newRVGit(rt, root).commitAll("(test) チェックの前にコミットする", "")
 		cmd := exec.Command(bin, "check", ".vanda/checks/shape.toml")
 		cmd.Dir = root
 		var stdout, stderr strings.Builder
@@ -140,10 +153,10 @@ func Test分けたファイルをまたいでも重なったIDは後に出てき
 			rt.Fatalf("vanda を動かせない: %v", err)
 		}
 		if (len(want) == 0) != (err == nil) {
-			rt.Fatalf("重なりが %d 件なのに、終了は %v\n%s%s", len(want), err, stdout.String(), stderr.String())
+			rt.Fatalf("重複が %d 件なのに、終了は %v\n%s%s", len(want), err, stdout.String(), stderr.String())
 		}
 		got := map[overlapLoc]string{}
-		// 審査ごとの結果の行は標準出力に、誤りの中身は標準エラーに出る
+		// チェックごとの結果の行は標準出力に、誤りの中身は標準エラーに出る
 		for _, line := range strings.Split(strings.TrimSpace(stderr.String()), "\n") {
 			if line == "" {
 				continue
@@ -153,18 +166,18 @@ func Test分けたファイルをまたいでも重なったIDは後に出てき
 			for l, id := range want {
 				if strings.HasPrefix(line, fmt.Sprintf("%s:%d: ", l.path, l.line)) {
 					if !strings.Contains(line, id) {
-						rt.Fatalf("重なった ID %s がエラーに出ていない: %s", id, line)
+						rt.Fatalf("重複した ID %s がエラーに出ていない: %s", id, line)
 					}
 					loc, found = l, true
 				}
 			}
 			if !found {
-				rt.Fatalf("重なりのほかのエラーが出た: %s\n%s", line, dump(srcs))
+				rt.Fatalf("重複のほかのエラーが出た: %s\n%s", line, dump(srcs))
 			}
 			got[loc] = want[loc]
 		}
 		if len(got) != len(want) {
-			rt.Fatalf("重なりのエラーが足りない: want %v, got %v\n%s\n%s", want, got, stderr.String(), dump(srcs))
+			rt.Fatalf("重複のエラーが足りない: want %v, got %v\n%s\n%s", want, got, stderr.String(), dump(srcs))
 		}
 	})
 }
@@ -174,9 +187,19 @@ func writeFile(t interface{ Fatalf(string, ...any) }, root, path, src string) {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 		t.Fatalf("%v", err)
 	}
-	if err := os.WriteFile(abs, []byte(src), 0o644); err != nil {
+	if err := writeFileForExec(abs, []byte(src), 0o644); err != nil {
 		t.Fatalf("%v", err)
 	}
+}
+
+// writeFileForExec は、後で動かすファイル（偽のコマンド、カスタムアダプタ、git のフック）を書く。
+// os.WriteFile をそのまま使わない: 書いている間に、並行するテストがコマンドを起こす（fork する）と、その子プロセスが
+// 書き込み用に開いたファイルを持ったまま生まれ、子が exec するまでの間にこのファイルを動かすと、Linux では
+// text file busy で失敗する。syscall.ForkLock を読む側で取り、書いている間は fork させない。
+func writeFileForExec(path string, data []byte, perm os.FileMode) error {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	return os.WriteFile(path, data, perm)
 }
 
 func dump(srcs map[string]string) string {

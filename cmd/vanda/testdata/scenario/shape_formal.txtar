@@ -1,95 +1,116 @@
 # CMD-10 約束リストの形: core = true かつ formal = false なら formal_waiver がある。それ以外で formal_waiver を書くと誤り。
+# @vanda:evidence core-specs-need-model-check
 # core = true で formal を省けば formal = true、core を省けば core = false、core = false で formal を省けば formal = false とみなす。
+# formal が真になる機能を refines する仕様には、model-check の予定か model_check_waiver のどちらかが要る（shape_formal_specs.txtar）
+# ので、その場合の例には model_check_waiver を書き、formal_waiver の誤りだけが出るようにする。
 
 exec git init -q -b main
 expand .vanda/config.toml
 
 # core を省く、formal を省く、formal_waiver なし なら通る
 cp cases/core-omit-formal-omit-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core を省く、formal を省く、formal_waiver あり なら止まる
 cp cases/core-omit-formal-omit-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core を省く、formal = false、formal_waiver なし なら通る
 cp cases/core-omit-formal-false-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core を省く、formal = false、formal_waiver あり なら止まる
 cp cases/core-omit-formal-false-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core を省く、formal = true、formal_waiver なし なら通る
 cp cases/core-omit-formal-true-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core を省く、formal = true、formal_waiver あり なら止まる
 cp cases/core-omit-formal-true-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = false、formal を省く、formal_waiver なし なら通る
 cp cases/core-false-formal-omit-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = false、formal を省く、formal_waiver あり なら止まる
 cp cases/core-false-formal-omit-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = false、formal = false、formal_waiver なし なら通る
 cp cases/core-false-formal-false-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = false、formal = false、formal_waiver あり なら止まる
 cp cases/core-false-formal-false-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = false、formal = true、formal_waiver なし なら通る
 cp cases/core-false-formal-true-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = false、formal = true、formal_waiver あり なら止まる
 cp cases/core-false-formal-true-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = true、formal を省く、formal_waiver なし なら通る
 cp cases/core-true-formal-omit-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = true、formal を省く、formal_waiver あり なら止まる
 cp cases/core-true-formal-omit-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = true、formal = false、formal_waiver なし なら止まる
 cp cases/core-true-formal-false-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
 
 # core = true、formal = false、formal_waiver あり なら通る
 cp cases/core-true-formal-false-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = true、formal = true、formal_waiver なし なら通る
 cp cases/core-true-formal-true-waiver-no.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/shape.toml
 
 # core = true、formal = true、formal_waiver あり なら止まる
 cp cases/core-true-formal-true-waiver-yes.toml .vanda/promises.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/shape.toml
 stderr 'promises\.toml.*(formal_waiver|task-add)'
 ! stderr '(?m)^panic: '
@@ -127,20 +148,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-omit-waiver-no.toml --
 [[term]]
 id = "task"
@@ -151,20 +177,25 @@ definition = "利用者がやること"
 id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-omit-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -176,20 +207,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-false-waiver-no.toml --
 [[term]]
 id = "task"
@@ -201,20 +237,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 formal = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-false-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -227,20 +268,25 @@ name = "タスクの登録"
 definition = "タスクを足す"
 formal = false
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-true-waiver-no.toml --
 [[term]]
 id = "task"
@@ -252,20 +298,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 formal = true
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-omit-formal-true-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -278,20 +330,26 @@ name = "タスクの登録"
 definition = "タスクを足す"
 formal = true
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-omit-waiver-no.toml --
 [[term]]
 id = "task"
@@ -303,20 +361,25 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-omit-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -329,20 +392,25 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = false
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-false-waiver-no.toml --
 [[term]]
 id = "task"
@@ -355,20 +423,25 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = false
 formal = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-false-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -382,20 +455,25 @@ definition = "タスクを足す"
 core = false
 formal = false
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-true-waiver-no.toml --
 [[term]]
 id = "task"
@@ -408,20 +486,26 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = false
 formal = true
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-false-formal-true-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -435,20 +519,26 @@ definition = "タスクを足す"
 core = false
 formal = true
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-omit-waiver-no.toml --
 [[term]]
 id = "task"
@@ -460,20 +550,26 @@ id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
 core = true
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-omit-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -486,20 +582,26 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = true
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-false-waiver-no.toml --
 [[term]]
 id = "task"
@@ -512,20 +614,25 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = true
 formal = false
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-false-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -539,20 +646,25 @@ definition = "タスクを足す"
 core = true
 formal = false
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-true-waiver-no.toml --
 [[term]]
 id = "task"
@@ -565,20 +677,26 @@ name = "タスクの登録"
 definition = "タスクを足す"
 core = true
 formal = true
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- cases/core-true-formal-true-waiver-yes.toml --
 [[term]]
 id = "task"
@@ -592,17 +710,23 @@ definition = "タスクを足す"
 core = true
 formal = true
 formal_waiver = "画面の並びだけで、状態を持たないため"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 rationale = "ID でタスクを指すため"
 condition = "いつも"
 layers = ["model"]
+model_check_waiver = "登録の順で結果が変わらないため"
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"

@@ -1,5 +1,5 @@
-// Package snapshot は、ある時点（コミットか作業ツリー）の、約束リストと合意の対象のファイルを読む。
-// 審査（vanda check）の「1 つのストーリーで変わったもの」と、画面の一覧が、同じ比べ方を使うためにある。
+// Package snapshot は、ある時点（コミットか作業ツリー）の、約束リストと承認の対象のファイルを読む。
+// チェック（vanda check）の「1 つのストーリーで変わったもの」と、画面の一覧が、同じ比べ方を使うためにある。
 package snapshot
 
 import (
@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	"github.com/TadahiroYamamura/vanda/internal/agreements"
 	"github.com/TadahiroYamamura/vanda/internal/config"
@@ -18,21 +17,23 @@ import (
 	"github.com/TadahiroYamamura/vanda/internal/tomlread"
 )
 
-// Entry は、約束リストの項目（用語・機能・約束）を、種類を問わずに扱うためのもの。
+// Entry は、約束リストの項目（用語・機能・仕様・性質・前提）を、種類を問わずに扱うためのもの。
 type Entry struct {
-	Kind    string // term・feature・claim
-	ID      string
-	Table   *tomlread.Table
-	Raw     map[string]any
-	Term    *promises.Term
-	Feature *promises.Feature
-	Claim   *promises.Claim
+	Kind     string // term・feature・spec・property・truth
+	ID       string
+	Table    *tomlread.Table
+	Raw      map[string]any
+	Term     *promises.Term
+	Feature  *promises.Feature
+	Spec     *promises.Spec
+	Property *promises.Property
+	Truth    *promises.Truth
 }
 
-// Key は、種類と ID をつないだ鍵。ID は種類をまたいで重ならない決まりだが、重なった誤りがあっても別のものとして数えるため、種類も入れる。
+// Key は、種類と ID をつないだキー。ID は種類をまたいで重複しない決まりだが、重複した誤りがあっても別のものとして数えるため、種類も入れる。
 func (e Entry) Key() string { return e.Kind + ":" + e.ID }
 
-// Entries は、用語・機能・約束の順に返す。
+// Entries は、用語・機能・仕様・性質・前提の順に返す。
 func Entries(l *promises.List) []Entry {
 	if l == nil {
 		return nil
@@ -44,8 +45,14 @@ func Entries(l *promises.List) []Entry {
 	for _, f := range l.Features {
 		out = append(out, Entry{Kind: "feature", ID: f.ID, Table: f.Table, Raw: f.Raw, Feature: f})
 	}
-	for _, c := range l.Claims {
-		out = append(out, Entry{Kind: "claim", ID: c.ID, Table: c.Table, Raw: c.Raw, Claim: c})
+	for _, c := range l.Specs {
+		out = append(out, Entry{Kind: "spec", ID: c.ID, Table: c.Table, Raw: c.Raw, Spec: c})
+	}
+	for _, p := range l.Properties {
+		out = append(out, Entry{Kind: "property", ID: p.ID, Table: p.Table, Raw: p.Raw, Property: p})
+	}
+	for _, t := range l.Truths {
+		out = append(out, Entry{Kind: "truth", ID: t.ID, Table: t.Table, Raw: t.Raw, Truth: t})
 	}
 	return out
 }
@@ -57,19 +64,19 @@ const (
 	Guardrail = "guardrail"
 )
 
-// Target は、合意の対象のファイル。
+// Target は、承認の対象のファイル。
 type Target struct {
 	Path string
 	Type string
 }
 
-// Targets は、files のうち合意の対象になるファイル（txtar・tla のアノテーションのパターンと、[[guardrail]] の paths に当たるもの）を、場所の順で返す。
-// 2 つに当たるファイルは、アノテーションのほうの種類にする。
+// Targets は、files のうち承認の対象になるファイル（types に scenario-test か model-check を含む [[annotation]] のパターンと、
+// [[guardrail]] の paths にマッチするもの）を、場所の順で返す。2 つにマッチするファイルは、アノテーションのほうの種類にする。
 func Targets(files []string, cfg *config.Config) []Target {
 	kind := map[string]string{}
 	for _, f := range files {
 		for _, r := range cfg.Annotations {
-			t := map[string]string{"txtar": Scenario, "tla": Oracle}[r.Adapter]
+			t := targetType(r.Types)
 			if t == "" || kind[f] != "" {
 				continue
 			}
@@ -97,7 +104,26 @@ func Targets(files []string, cfg *config.Config) []Target {
 	return out
 }
 
-// Snapshot は、ある時点のファイルの一覧と、約束リストと、合意の対象のファイル。
+// targetType は、[[annotation]] の types から、そのパターンにマッチするファイルの種類を決める。承認の対象でなければ空。
+// シナリオとオラクルの定義はオーナーが読んで正とするもので、どのアダプタで読むかによらないので、アダプタの名前では決めない。
+// 両方を含むときはシナリオにする（どちらでも承認の対象になることは変わらず、画面の見出しが変わるだけ）
+func targetType(types []string) string {
+	oracle := false
+	for _, t := range types {
+		switch t {
+		case "scenario-test":
+			return Scenario
+		case "model-check":
+			oracle = true
+		}
+	}
+	if oracle {
+		return Oracle
+	}
+	return ""
+}
+
+// Snapshot は、ある時点のファイルの一覧と、約束リストと、承認の対象のファイル。
 type Snapshot struct {
 	Files    []string
 	List     *promises.List
@@ -107,7 +133,7 @@ type Snapshot struct {
 	read     func(path string) ([]byte, error)
 }
 
-// Working は、作業ツリーの今の中身を読む。
+// Working は、作業ツリーの今の中身を読む。承認と取り消しが、書いた後のファイルをコミットする前に読み直すときに使う。
 func Working(root string, cfg *config.Config) (*Snapshot, error) {
 	files, err := glob.Files(root)
 	if err != nil {
@@ -120,35 +146,24 @@ func Working(root string, cfg *config.Config) (*Snapshot, error) {
 	return s, nil
 }
 
-// At は、コミット rev の中身を読む。パターンは今の設定のものを当てる。
+// At は、コミット rev の中身を読む。パターンは今の設定のものでマッチさせる。
 // 約束リストの誤りは ListErrs に入れ、読めた項目だけを List に入れる。
+// 過去の時点では、今の設定にはっきり書いた約束リストのファイルがまだないことがあるので、ないファイルを誤りにしない。
 func At(root string, cfg *config.Config, rev string) (*Snapshot, error) {
-	out, err := repo.Git(root, "ls-tree", "-r", "-z", "--name-only", rev)
+	t, err := repo.TreeAt(root, rev)
 	if err != nil {
-		return nil, fmt.Errorf("コミット %s のファイルの一覧を読めません（%v）。", rev, err)
+		return nil, err
 	}
-	var files []string
-	for _, f := range strings.Split(out, "\x00") {
-		if f != "" {
-			files = append(files, f)
-		}
-	}
-	sort.Strings(files)
-	s := newSnapshot(files, cfg, func(f string) ([]byte, error) {
-		b, err := repo.Git(root, "show", rev+":"+f)
-		return []byte(b), err
-	})
-	matched, _ := glob.Select(files, cfg.Promises)
-	srcs := map[string][]byte{}
-	for _, f := range matched {
-		b, err := s.read(f)
-		if err != nil {
-			return nil, fmt.Errorf("コミット %s の %s を読めません（%v）。", rev, f, err)
-		}
-		srcs[f] = b
-	}
-	s.List, s.ListErrs = promises.FromSources(matched, srcs)
+	s := newSnapshot(t.Files, cfg, t.Read)
+	s.List, s.ListErrs = promises.LoadWith(t.Read, t.Files, cfg.Promises, true)
 	return s, nil
+}
+
+// Committed は、今の中身として、読んだコミット t（HEAD）の中身を使う。
+func Committed(t *repo.Tree, cfg *config.Config) *Snapshot {
+	s := newSnapshot(t.Files, cfg, t.Read)
+	s.List, s.ListErrs = promises.LoadWith(t.Read, t.Files, cfg.Promises, cfg.PromisesDefault)
+	return s
 }
 
 func newSnapshot(files []string, cfg *config.Config, read func(string) ([]byte, error)) *Snapshot {
@@ -170,7 +185,7 @@ func (s *Snapshot) Read(path string) ([]byte, error) {
 	return s.read(path)
 }
 
-// ItemFingerprints は、項目の鍵から指紋への表を返す。指紋を作れない項目は入れない。
+// ItemFingerprints は、項目のキーからフィンガープリントへの表を返す。フィンガープリントを作れない項目は入れない。
 func (s *Snapshot) ItemFingerprints() map[string]string {
 	out := map[string]string{}
 	for _, e := range Entries(s.List) {

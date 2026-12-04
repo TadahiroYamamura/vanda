@@ -1,4 +1,13 @@
 /* 見た目は、モック（quenta-notes/discussions/vanda-mock の Main.dc.html・CL.dc.html）に合わせる。明るい画面だけ。 */
+/* @fontsource/noto-sans-math の 400.css は読み込まず、ここで同じ woff2 を指す。
+   400.css の unicode-range は latin の範囲だけで、woff2 に入っている数学の記号（∧ ≜ など）をこの書体で描かなくなるため。 */
+@font-face {
+  font-family: "Noto Sans Math";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff2") format("woff2");
+}
 :root {
   --bg: #f4f5f7;
   --card: #ffffff;
@@ -50,6 +59,10 @@ h1 { font-size: 22px; font-weight: 700; line-height: 1.4; margin: 0 0 8px; }
 h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
 h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
 .note { color: var(--muted); font-size: 13px; }
+.loading { display: flex; align-items: center; gap: 8px; }
+.spinner { flex: none; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
 /* ヘッダー */
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 10px 24px; background: #15181e; color: #fff; }
@@ -59,15 +72,41 @@ h3 { font-size: 14px; font-weight: 700; margin: 14px 0 6px; }
 .topbar .where { margin-left: auto; font-size: 12px; color: #b7bdc8; }
 main { padding: 20px 28px 40px; }
 
-/* 札 */
-.badge, .change { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 22px; white-space: nowrap; position: relative; font-weight: 400; font-family: var(--sans); }
+/* バッジ */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 22px; white-space: nowrap; position: relative; font-weight: 400; font-family: var(--sans); }
 .state-proposed { background: var(--pend-bg); color: var(--pend); }
 .state-agreed { background: var(--ok-bg); color: var(--ok); }
 .flag { border: 1px solid var(--mark-line); color: var(--mark); background: var(--mark-bg); cursor: help; }
 .flag::before { content: "!"; font-weight: 700; }
-.detached-badge { background: var(--bad-bg); color: var(--bad); }
 .tooltip { position: fixed; z-index: 50; width: max-content; max-width: min(360px, calc(100vw - 16px)); white-space: normal; overflow-wrap: anywhere; background: var(--fg); color: #fff; font-size: 11px; line-height: 1.5; padding: 3px 8px; border-radius: 6px; pointer-events: none; }
 .tooltip[hidden] { display: none; }
+.tooltip-help { display: block; }
+/* 参照。色だけに頼らないよう、点線の下線も付ける。仕様を指す今の参照はリンクの色と実線の下線にする */
+.ref { color: var(--accent-dark); text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
+.ref:focus-visible, .ref a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ref a { text-decoration: underline solid; }
+.ref-popup { position: fixed; z-index: 50; display: block; width: max-content; max-width: min(420px, calc(100vw - 16px)); background: #fff; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(21, 24, 30, .14); padding: 8px 12px; font-size: 13px; font-weight: 400; line-height: 1.6; font-style: normal; text-align: left; cursor: auto; pointer-events: none; }
+.ref-popup[hidden] { display: none; }
+.ref-popup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ref-popup-head code { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.ref-popup-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ref-popup .ref-plain { cursor: inherit; }
+.mark-core { background: #fdecec; color: #9b1c1c; }
+.mark-formal { background: var(--accent-bg); color: var(--accent-dark); }
+/* 用語と機能の詳細は、横に広い画面でも 1 行が長くなりすぎないよう、中身の幅に上限を設けて中央に置く */
+.term-feature { display: flex; flex-direction: column; gap: 16px; max-width: 960px; margin: 0 auto; }
+.term-feature > h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.term-feature > h1 .marks { display: inline-flex; gap: 6px; }
+.term-feature > h2 { margin: 12px 0 0; font-size: 16px; }
+.term-feature > .note, .term-feature > dl { margin: 0; }
+.term-feature > .fields { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; grid-template-columns: 6em minmax(0, 1fr); gap: 10px 16px; align-items: baseline; font-size: 14px; line-height: 1.7; }
+.term-feature > .fields dt { font-size: 13px; }
+.term-feature > .fields code { font-family: var(--mono); font-size: 13px; }
+.term-feature dd ul { margin: 0; padding-left: 1.2em; }
+.spec-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.spec-list li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.spec-list .spec-id { display: inline-block; font-family: var(--mono); font-size: 13px; }
+.spec-list .spec-id + .user-text { display: block; margin-top: 4px; font-size: 14px; line-height: 1.7; }
 
 /* 誤りと注意 */
 .error { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); font-size: 13px; white-space: pre-wrap; }
@@ -92,26 +131,67 @@ main { padding: 20px 28px 40px; }
 .story-body pre { background: #fff; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; overflow: auto; font-family: var(--mono); font-size: 12px; }
 .story-body code { font-family: var(--mono); font-size: 12px; }
 .story-body img { max-width: 100%; }
+/* 読み込み中に先に置くスケルトン（灰色の帯）。スケルトンは行の中に置き、行の高さを読み込んだ後の文字の行とそろえる */
+.skeleton { display: inline-block; vertical-align: middle; background: var(--line2); border-radius: 6px; }
+.skeleton-inline { width: 3em; height: 1em; }
+.story-panel .skeleton-title { width: 40%; height: 0.9em; }
+.story-panel .skeleton-link { width: 9em; height: 1em; }
+.story-placeholder-section { margin-top: 8px; font-size: 13px; }
+/* 添付ファイルの並び（ul）の下の余白のぶん */
+.story-placeholder-section:last-child { margin-bottom: 1em; }
+.story-placeholder-section .skeleton-summary { width: 4em; height: 1em; }
+.story-body-placeholder { height: 360px; }
+.entry-list { position: relative; }
+.list > .entry-list > .loading-over { position: absolute; top: 0; right: 0; margin: 0; padding: 0 6px 0 10px; height: 24px; font-size: 12px; background: var(--card); }
+/* 読み直す間の件数は古いので、読み込み中のマークの下に隠す（マークより長く、端がはみ出るため） */
+.entry-list.reloading .total { visibility: hidden; }
+.skeleton-count { width: 10em; height: 1em; }
+.skeleton-group { margin: 8px 0 2px; padding: 4px 6px; font-size: 12px; }
+.skeleton-fold { width: 6em; height: 1em; }
+.skeleton-entry { height: 57px; padding: 10px 8px 0 36px; }
+.skeleton-entry .skeleton { display: block; }
+.skeleton-name { width: 60%; height: 12px; }
+.skeleton-kind { width: 3em; height: 11px; margin-top: 14px; }
+.agree > .loading { margin: 0; min-height: 40px; }
+.skeleton-agree-state { width: 14em; height: 1em; }
+.detail .skeleton-line { display: block; height: 1em; margin: 0.8em 0; }
+.detail .skeleton-line:nth-child(2) { width: 70%; }
+.detail .skeleton-line:nth-child(3) { width: 40%; }
 .list { grid-area: list; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 10px; min-width: 0; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
 .list h2 { padding: 0 6px; display: flex; justify-content: space-between; align-items: baseline; }
 .list > div > .note { padding: 0 6px; font-size: 11px; }
 .total { font-size: 11px; font-weight: 400; color: var(--muted); }
+.filter { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 0 6px; margin: 6px 0; }
+.filter label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.filter input[type="search"] { font-size: 13px; border: 1px solid var(--ctl-line); border-radius: 8px; background: #fff; color: var(--fg); padding: 6px 10px; min-height: 36px; min-width: 0; }
 .group { margin-bottom: 6px; }
 .group h3, .detached h3 { margin: 8px 0 2px; }
 .fold { width: 100%; text-align: left; min-height: 0; padding: 4px 6px; border: 0; background: transparent; font-size: 12px; font-weight: 500; color: var(--fg2); }
 .detached { border: 1px solid #e3b4b4; background: #fffafa; border-radius: 10px; padding: 4px 6px; margin: 8px 0; }
 .detached h3 { font-size: 12px; font-weight: 500; color: var(--bad); padding: 0 4px; }
 ul.entries { list-style: none; padding: 0; margin: 0; }
-.entry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 8px; min-height: 44px; cursor: pointer; }
+.entry { display: block; padding: 6px 8px; border-radius: 8px; min-height: 44px; cursor: pointer; }
 .entry:hover { background: var(--hover); }
 .entry.selected { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent-ring); }
-.entry-button { cursor: pointer; display: flex; align-items: baseline; gap: 6px; flex: 1 1 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent; text-align: left; font-weight: 400; color: var(--fg); }
+.entry-button { cursor: pointer; display: flex; align-items: baseline; gap: 6px; width: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: transparent; text-align: left; font-weight: 400; color: var(--fg); }
 .entry-button:hover { background: transparent; }
 .entry-button .no { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; text-align: right; flex: none; }
-.entry-button .change { padding: 0; width: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.entry-button .kind { font-size: 11px; color: var(--muted); flex: none; }
 .entry-button .name { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
-.entry > .badge:first-of-type { margin-left: 34px; }
+/* 2 行目は、番号の幅だけ下げて、名前の書き出しに揃える。左端に種類、続けて状態のアイコン、フラグのアイコン */
+.entry-line2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 2px 0 0 calc(22px + 6px); }
+.entry-line2 .kind { font-size: 11px; color: var(--muted); flex: none; margin-right: 4px; }
+.entry-agree { margin: 6px 0 2px calc(22px + 6px); }
+.entry-agree button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.entry-agree .error { margin-bottom: 0; cursor: default; overflow-wrap: anywhere; }
+.entry-sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; flex: none; }
+/* 一覧のアイコン: 16px の形を、マウスを乗せられる 24px の枠に入れる */
+.list-icon { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; flex: none; }
+.list-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.list-icon svg { width: 16px; height: 16px; display: block; }
+.list-icon-agreed { color: var(--ok); }
+.list-icon-proposed { color: var(--pend); }
+.list-icon-detached { color: var(--bad); }
+.list-icon-flag { color: var(--mark); }
 .detail { grid-area: detail; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; min-width: 0; }
 .detail > div > .note:first-child { font-family: var(--mono); }
 .entry-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--mono); font-size: 18px; font-weight: 500; margin: 4px 0 10px; }
@@ -148,6 +228,18 @@ table.compare tr.differs td:nth-child(3) { background: var(--after-bg); }
 /* コードと差分 */
 pre.code { margin: 0; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line2); border-radius: 10px; overflow-x: auto; white-space: pre; font: 13px/1.75 var(--mono); font-variant-ligatures: none; }
 .tla pre.code { font-family: "JetBrains Mono", "Noto Sans Math", ui-monospace, monospace; font-size: 13.5px; }
+/* 行番号のあるコード（ファイルの画面）。行をブロックにするのは、目立たせる行の背景を、文字のない右の端まで塗るため。
+   width: max-content は、横にスクロールする長い行でも、背景が行の終わりまで届くようにするため。 */
+pre.code.numbered { padding-left: 0; padding-right: 0; }
+pre.code.numbered .code-line { display: block; width: max-content; min-width: 100%; box-sizing: border-box; padding-right: 16px; }
+pre.code.numbered .code-line::before { content: attr(data-line); display: inline-block; box-sizing: content-box; width: calc(var(--line-digits, 1) * 1ch); padding: 0 12px 0 16px; margin-right: 12px; text-align: right; color: var(--muted); border-right: 1px solid var(--line2); user-select: none; -webkit-user-select: none; }
+pre.code.numbered .code-line[aria-current="true"] { background: var(--pend-bg); }
+pre.code.numbered .code-line[aria-current="true"]::before { color: var(--fg); font-weight: 700; }
+/* TLA+ の記号（CL-07）。幅は Code.tsx が、置き換える前の ASCII の文字数ぶん（ch）を指す。ch は外の span の書体（等幅）の 1 文字の幅で、
+   記号の書体は中の span にだけ付ける（外にも付けると、ch が数学の書体の幅になり、等幅の 1 文字とずれる）。
+   line-height: 1 は、数学の書体の上下の幅で、記号のある行だけが高くなり、行の間隔がそろわなくなるのを防ぐため。 */
+.tok.sym { display: inline-block; text-align: center; white-space: pre; line-height: 1; }
+.sym-glyph { font-family: "Noto Sans Math"; font-weight: 400; }
 .tla-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .tla-tools button { min-height: 32px; padding: 0 10px; font-size: 12px; }
 .compare-file { margin: 12px 0; }
@@ -163,22 +255,22 @@ del.diff-part { background: var(--del-part); text-decoration: underline 2px var(
 ins.diff-part { background: var(--ins-part); text-decoration: underline 2px var(--ok); text-underline-offset: 3px; border-radius: 2px; }
 .diff-no-newline { margin-left: 8px; font-family: var(--sans); font-size: 11px; color: var(--muted); }
 
-/* 約束の詳細 */
-.claim { display: flex; flex-direction: column; gap: 16px; }
-.claim > h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-family: var(--mono); font-size: 20px; font-weight: 500; }
-.claim .statement { margin: 0; font-size: 17px; line-height: 1.8; max-width: 920px; }
+/* 項目の詳細 */
+.spec { display: flex; flex-direction: column; gap: 16px; }
+.spec > h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-family: var(--mono); font-size: 20px; font-weight: 500; }
+.spec .statement { margin: 0; font-size: 17px; line-height: 1.8; max-width: 920px; }
 .fields { margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; font-size: 13px; }
 .fields dt { color: var(--muted); }
 .fields dd { margin: 0; }
 .fields ul { margin: 0; padding-left: 18px; }
-.claim > h2 { margin: 4px 0 0; font-size: 16px; }
+.spec > h2 { margin: 4px 0 0; font-size: 16px; }
 .evidence { padding: 14px 18px; }
 .evidence + .evidence { border-top: 1px solid var(--line2); }
 .found { margin: 8px 0; }
 .found p { margin: 0 0 6px; }
 .found strong { font-family: var(--mono); font-weight: 500; }
 
-/* 開く・たたむは山形のアイコンだけを見せる。枠と背景はなくし、押せる範囲（32×28px）は見た目を変えずに残す */
+/* 開く・たたむは矢印のアイコンだけを見せる。枠と背景はなくし、クリックできる範囲（32×28px）は見た目を変えずに残す */
 .at-button { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; width: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; }
 .at-button:hover { background: transparent; color: var(--fg); }
 .at-button[aria-expanded="true"] { color: var(--accent-dark); }
@@ -187,19 +279,19 @@ ins.diff-part { background: var(--ins-part); text-decoration: underline 2px var(
 tr.at-toggle-row { cursor: pointer; }
 tr.at-toggle-row:hover > td { background: var(--hover); }
 tr.at-toggle-row:hover .at-button { color: var(--fg); }
-.claim-at { margin: 8px 0 16px; padding: 12px 14px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; }
-.claim-at-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
+.spec-at { margin: 8px 0 16px; padding: 12px 14px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; }
+.spec-at-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 
 button.revoke { color: var(--bad); border-color: #e3b4b4; }
 
 .story-fixed { margin: 0; font-size: 12px; color: var(--muted); }
 .story-fixed strong { font-family: var(--mono); font-size: 13px; color: var(--fg); font-weight: 500; }
 
-/* 由来と合意の履歴の表も、狭い幅でページが横にスクロールしないよう、見出しと中身を折り返す */
+/* 変更履歴と承認の履歴の表も、狭い幅でページが横にスクロールしないよう、見出しと中身を折り返す */
 table.history th { white-space: normal; }
 table.history td { overflow-wrap: anywhere; }
-tr.claim-at-row > td { padding: 0 0 8px; background: transparent; }
-.claim-at-row .claim-at { margin: 0; }
+tr.spec-at-row > td { padding: 0 0 8px; background: transparent; }
+.spec-at-row .spec-at { margin: 0; }
 
 .present-icon { display: inline-flex; align-items: center; vertical-align: middle; }
 .present-yes { color: var(--ok); }
@@ -216,7 +308,7 @@ ul.evidence-list { margin: 0; padding-left: 18px; }
 .evidence-item.evidence-added { background: var(--after-bg); border-radius: 4px; }
 .evidence-item.evidence-removed { background: var(--before-bg); border-radius: 4px; }
 
-/* レイヤーの札（紫の点線の枠） */
+/* レイヤーのバッジ（紫の点線の枠） */
 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; vertical-align: middle; }
 .chip { display: inline-flex; align-items: center; padding: 0 8px; font-size: 12px; line-height: 20px; white-space: nowrap; border-radius: 4px; border: 1px solid transparent; }
 .chip-layer { border: 1px dashed #9b7fd1; color: #5b3d99; background: #f6f2fd; }
@@ -237,12 +329,12 @@ ins.chip-mark .chip { background: var(--ins-part); }
 .evidence-groups .evidence { padding: 6px 0; }
 .evidence-groups .evidence + .evidence { border-top: 1px dashed var(--line2); }
 ul.evidence-found { margin: 4px 0 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; }
-.claim-at .evidence-stage-head { font-size: 13px; padding: 6px 10px; }
-.claim-at .evidence-type-group { padding: 6px 10px; }
+.spec-at .evidence-stage-head { font-size: 13px; padding: 6px 10px; }
+.spec-at .evidence-type-group { padding: 6px 10px; }
 
-/* 利用者が書いた文（約束の文・条件・理由・推測、用語・機能の中身、ストーリーの題、コミットのメッセージなど）は、続いた空白と改行をそのまま出し、長い語は折り返す */
+/* 利用者が書いた文（仕様の文・条件・理由・推測、用語・機能の中身、ストーリーの題、コミットのメッセージなど）は、続いた空白と改行をそのまま出し、長い語は折り返す */
 .user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* 空白だけの差分は、点線の枠で場所を示す。改行だけのものは、改行の印（↵）を添える（印は CSS の中だけで、コピーした文には入らない） */
+/* 空白だけの差分は、点線の枠で場所を示す。改行だけのものは、改行のマーク（↵）を添える（マークは CSS の中だけで、コピーした文には入らない） */
 .diff-part.ws { outline: 1px dashed currentColor; outline-offset: -1px; padding-right: 0.25em; }
 .diff-part.nl::before { content: "↵"; color: var(--muted); font-size: 11px; }
 
@@ -250,10 +342,10 @@ ul.evidence-found { margin: 4px 0 0; padding-left: 18px; font-size: 13px; overfl
 .agreement-agreed { color: var(--accent); }
 .agreement-proposed { color: #c26a00; }
 
-/* 文字ではない印（札・アイコン）は、触れても文字選択の形のカーソルにしない。押せる行・枠の中では、行と同じ指の形にする */
-.chip, .badge, .present-icon, .agreement-icon, .change { cursor: default; }
+/* 文字ではないマーク（バッジ・アイコン）は、マウスを乗せても文字選択の形のカーソルにしない。クリックできる行・枠の中では、行と同じ指の形にする */
+.chip, .badge, .present-icon, .agreement-icon, .list-icon { cursor: default; }
 .badge.flag { cursor: help; }
-li.entry .chip, li.entry .badge, li.entry .badge.flag, li.entry .change,
+li.entry .chip, li.entry .badge, li.entry .badge.flag, li.entry .list-icon,
 tr.at-toggle-row .chip, tr.at-toggle-row .badge, tr.at-toggle-row .present-icon, tr.at-toggle-row .agreement-icon { cursor: pointer; }
 
 /* 狭い画面では、一覧と 1 件の中身を縦に並べ、ページ全体をスクロールして読む。

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// CM-08 ストーリーの置き場所（GET /api/story）。GitHub Issues のアダプタを、fake_issues_test.go の偽のサーバーに向ける。
+// CM-08 ストーリーストア（GET /api/story）。GitHub Issues のアダプタを、fake_issues_test.go の偽のサーバーに向ける。
 // 本物の GitHub には繋がない（api_url を偽のサーバーにし、gh も偽のものを PATH の先頭に置く）。
 
 type storyResponse struct {
@@ -22,13 +22,13 @@ type storyResponse struct {
 	} `json:"attachments"`
 }
 
-// 添付ファイルの決まり（docs/formats.md）の、当たるものと当たらないものを全部の書き方で並べた本文。
-const fakeIssueBodyAllAttachments = "当たるもの:\n" +
+// 添付ファイルの決まり（docs/formats.md）の、マッチするものとマッチしないものを全部の書き方で並べた本文。
+const fakeIssueBodyAllAttachments = "マッチするもの:\n" +
 	"[資料.pdf](https://github.com/user-attachments/files/1/a.pdf)\n" +
 	"![画面](https://github.com/user-attachments/assets/b-1)\n" +
 	"![](https://github.com/owner/app/assets/1/c.png)\n" +
 	"<img width=\"300\" src=\"https://user-images.githubusercontent.com/1/d.png\">\n" +
-	"当たらないもの:\n" +
+	"マッチしないもの:\n" +
 	"[よそ](https://example.com/files/e.pdf)\n" +
 	"![ほかのリポジトリ](https://github.com/other/repo/assets/1/f.png)\n" +
 	"https://github.com/user-attachments/files/2/bare.pdf\n"
@@ -41,7 +41,7 @@ type storySetup struct {
 }
 
 // newStorySetup は、設定に [story] を足したリポジトリと偽のサーバーを用意する。env は、vanda serve の環境を返す。
-func newStorySetup(t *testing.T, ghToken string) *storySetup {
+func newStorySetup(t *testing.T) *storySetup {
 	t.Helper()
 	bin := buildVanda(t)
 	version, err := runningVersion(bin)
@@ -57,24 +57,21 @@ func newStorySetup(t *testing.T, ghToken string) *storySetup {
 		t.Fatal(err)
 	}
 	writeFile(t, r.Root, ".vanda/config.toml", string(cfg)+"\n[story]\nadapter = \"github\"\nrepository = \"owner/app\"\napi_url = \""+fake.URL+"\"\n")
-	r.git("commit", "-q", "-am", "設定にストーリーの置き場所を足す")
-	return &storySetup{bin: bin, r: r, fake: fake, gh: fakeGH(t, ghToken)}
+	r.g.commitTracked("設定にストーリーストアを足す", "")
+	return &storySetup{bin: bin, r: r, fake: fake, gh: fakeGH(t, nil)}
 }
 
-// env は、GH_TOKEN を token にした（空なら除いた）環境を返す。偽の gh を PATH の先頭に置く。
+// host は、偽のサーバーのホスト（api_url のホスト）。api.github.com でないので、トークンは GH_ENTERPRISE_TOKEN か gh auth token --hostname <host> から読まれる
+func (st *storySetup) host() string {
+	return strings.TrimPrefix(st.fake.URL, "http://")
+}
+
+// env は、GH_ENTERPRISE_TOKEN を token にした（空なら除いた）環境を返す。偽の gh を PATH の先頭に置く。
 func (st *storySetup) env(token string) []string {
-	var env []string
-	for _, kv := range st.r.Env {
-		if strings.HasPrefix(kv, "GH_TOKEN=") || strings.HasPrefix(kv, "GITHUB_TOKEN=") || strings.HasPrefix(kv, "PATH=") {
-			continue
-		}
-		env = append(env, kv)
+	if token == "" {
+		return ghEnv(st.r.Env, st.gh)
 	}
-	env = append(env, "PATH="+st.gh+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if token != "" {
-		env = append(env, "GH_TOKEN="+token)
-	}
-	return env
+	return ghEnv(st.r.Env, st.gh, "GH_ENTERPRISE_TOKEN="+token)
 }
 
 func (st *storySetup) checkOnlyReads(t *testing.T) {
@@ -86,7 +83,7 @@ func (st *storySetup) checkOnlyReads(t *testing.T) {
 	}
 }
 
-// attachmentList は、添付ファイルを、返した順に「名前 URL」で並べる（並びは本文に出てくる順。監督の決定）。
+// attachmentList は、添付ファイルを、返した順に「名前 URL」で並べる（並びは本文に出てくる順。オーナーの決定）。
 func attachmentList(got storyResponse) []string {
 	var s []string
 	for _, a := range got.Attachments {
@@ -96,23 +93,23 @@ func attachmentList(got storyResponse) []string {
 }
 
 // CM-08
-func Testストーリーの置き場所から題と本文と添付ファイルへのリンクを読める(t *testing.T) {
+// @vanda:evidence owner-reads-story-with-review
+// @vanda:evidence token-sent-only-to-its-host
+func Testストーリーストアから題と本文と添付ファイルへのリンクを読める(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name   string
-		ghTok  string // 偽の gh が出す鍵（空ならログインしていない）
-		envTok string // GH_TOKEN
-		viaGH  bool
+		name  string
+		viaGH bool // GH_ENTERPRISE_TOKEN を置かず、偽の gh だけがトークンを持つ
 	}{
-		{"GH_TOKENの鍵を使う", "", "", false},
-		{"GH_TOKENがなければghの鍵を使う", "", "", true},
+		{"GH_ENTERPRISE_TOKENのトークンを使う", false},
+		{"GH_ENTERPRISE_TOKENがなければghのそのホストのトークンを使う", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			st := newStorySetup(t, "")
+			st := newStorySetup(t)
 			if c.viaGH {
-				st.gh = fakeGH(t, st.fake.Token)
+				st.gh = fakeGH(t, map[string]string{st.host(): st.fake.Token})
 			}
 			envTok := st.fake.Token
 			if c.viaGH {
@@ -137,24 +134,25 @@ func Testストーリーの置き場所から題と本文と添付ファイル�
 			}
 			reqs := st.fake.Requests()
 			if len(reqs) == 0 || reqs[len(reqs)-1].Path != "/repos/owner/app/issues/24" || !strings.HasSuffix(reqs[len(reqs)-1].Auth, " "+st.fake.Token) {
-				t.Errorf("偽のサーバーへの要求: %+v", reqs)
+				t.Errorf("偽のサーバーへのリクエスト: %+v", reqs)
 			}
 			calls := fakeGHCalls(t, st.gh)
-			if c.viaGH && (len(calls) == 0 || !strings.HasPrefix(calls[0], "auth token")) {
-				t.Errorf("GH_TOKEN がないのに gh auth token を呼んでいない: %q", calls)
+			if c.viaGH && (len(calls) == 0 || calls[0] != "auth token --hostname "+st.host()) {
+				t.Errorf("GH_ENTERPRISE_TOKEN がないのに gh auth token --hostname %s を呼んでいない: %q", st.host(), calls)
 			}
 			if !c.viaGH && len(calls) != 0 {
-				t.Errorf("GH_TOKEN があるのに gh を呼んだ: %q", calls)
+				t.Errorf("GH_ENTERPRISE_TOKEN があるのに gh を呼んだ: %q", calls)
 			}
 			st.checkOnlyReads(t)
 		})
 	}
 }
 
-// CM-08: 添付ファイルの決まりの、当たるものと当たらないもの
+// CM-08: 添付ファイルの決まりの、マッチするものとマッチしないもの
+// @vanda:evidence owner-reads-story-with-review
 func Testストーリーの添付ファイルは決まったURLで始まるリンクと画像だけで名前はリンクの文字かURLの最後の部分(t *testing.T) {
 	t.Parallel()
-	st := newStorySetup(t, "")
+	st := newStorySetup(t)
 	s := startServe(t, st.bin, st.r.Root, st.env(st.fake.Token))
 	var got storyResponse
 	if code, msg := s.get("/api/story?id="+q("#26"), &got); code != 200 {
@@ -172,27 +170,27 @@ func Testストーリーの添付ファイルは決まったURLで始まるリ�
 }
 
 // CM-08: 誤りは、黙って空にせず、理由を出す
-func Testストーリーの置き場所の誤りは理由を画面に出す(t *testing.T) {
+// @vanda:evidence owner-reads-story-with-review
+func Testストーリーストアの誤りは理由を画面に出す(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name     string
-		ghTok    string
 		envTok   func(f *fakeIssues) string
 		cut      bool
 		id       string
 		wantCode int
-		wantMsg  string // message に含むもの（置き場所が返した理由）。空なら、空でないことだけを求める
+		wantMsg  string // message に含むもの（ストーリーストアが返した理由）。空なら、空でないことだけを求める
 	}{
-		{"認証の鍵が誤っている", "", func(*fakeIssues) string { return "gho_wrong" }, false, "#24", 502, "Bad credentials"},
-		{"ghにログインしていない", "", func(*fakeIssues) string { return "" }, false, "#24", 502, ""},
-		{"ネットワークが切れている", "", func(f *fakeIssues) string { return f.Token }, true, "#24", 502, ""},
-		{"ないストーリー", "", func(f *fakeIssues) string { return f.Token }, false, "#25", 404, ""},
-		{"形の誤ったストーリーのID", "", func(f *fakeIssues) string { return f.Token }, false, "PROJ-1", 400, ""},
+		{"トークンが誤っている", func(*fakeIssues) string { return "gho_wrong" }, false, "#24", 502, "Bad credentials"},
+		{"ghにログインしていない", func(*fakeIssues) string { return "" }, false, "#24", 502, ""},
+		{"ネットワークが切れている", func(f *fakeIssues) string { return f.Token }, true, "#24", 502, ""},
+		{"ないストーリー", func(f *fakeIssues) string { return f.Token }, false, "#25", 404, ""},
+		{"形の誤ったストーリーのID", func(f *fakeIssues) string { return f.Token }, false, "PROJ-1", 400, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			st := newStorySetup(t, c.ghTok)
+			st := newStorySetup(t)
 			s := startServe(t, st.bin, st.r.Root, st.env(c.envTok(st.fake)))
 			if c.cut {
 				st.fake.cutNetwork()
@@ -206,7 +204,58 @@ func Testストーリーの置き場所の誤りは理由を画面に出す(t *t
 	}
 }
 
-// writeUserAdapter は、.vanda/adapters/ のアダプタ（シェルのスクリプト）を、実行の権限を付けて書く。
+// id_pattern を、数字の並びが 0 個・2 個以上の ID も書けるものにする（既定の #[0-9]+ では、数字の並びがいつもちょうど 1 つになる）
+// @vanda:evidence owner-reads-story-with-review
+func Test組み込みのgithubのアダプタはストーリーのIDの最後の数字の並びをIssueの番号にし数字がなければ400にする(t *testing.T) {
+	t.Parallel()
+	st := newStorySetup(t)
+	cfg, err := os.ReadFile(filepath.Join(st.r.Root, ".vanda", "config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, st.r.Root, ".vanda/config.toml", string(cfg)+"id_pattern = \"[#A-Z0-9-]+\"\n")
+	st.r.g.commitTracked("ストーリーの ID の書き方を広げる", "")
+	s := startServe(t, st.bin, st.r.Root, st.env(st.fake.Token))
+	cases := []struct {
+		id    string
+		issue int // 0 なら、数字がないので 400
+	}{
+		{"#24", 24},
+		{"V2-26", 26},
+		{"A26B", 26},
+		{"R1-2-24", 24},
+		{"ABC", 0},
+		{"#-", 0},
+	}
+	for _, c := range cases {
+		before := len(st.fake.Requests())
+		var got storyResponse
+		code, msg := s.get("/api/story?id="+q(c.id), &got)
+		reqs := st.fake.Requests()[before:]
+		if c.issue == 0 {
+			if code != 400 || msg == "" {
+				t.Errorf("数字のない ID %s に %d（%q）を返した。400 で理由を出す", c.id, code, msg)
+			}
+			if len(reqs) != 0 {
+				t.Errorf("数字のない ID %s で、ストーリーストアにリクエストを送った: %+v", c.id, reqs)
+			}
+			continue
+		}
+		if code != 200 {
+			t.Errorf("ID %s を読めない（%d）: %s", c.id, code, msg)
+			continue
+		}
+		wantPath := fmt.Sprintf("/repos/owner/app/issues/%d", c.issue)
+		if len(reqs) != 1 || reqs[0].Path != wantPath {
+			t.Errorf("ID %s で送ったリクエスト: %+v（%s を 1 つのはず）", c.id, reqs, wantPath)
+		}
+		if got.ID != c.id {
+			t.Errorf("ID %s を読んだ結果の id: %q", c.id, got.ID)
+		}
+	}
+}
+
+// writeUserAdapter は、カスタムアダプタ（シェルのスクリプト）を、実行の権限を付けて書く。
 func writeUserAdapter(t *testing.T, root, path, body string) {
 	t.Helper()
 	writeFile(t, root, path, "#!/bin/sh\n"+body)
@@ -215,15 +264,16 @@ func writeUserAdapter(t *testing.T, root, path, body string) {
 	}
 }
 
-// ストーリーの置き場所の、.vanda/adapters/ のアダプタ。標準入力をそのまま本文に、引数を題に入れて返す（何が渡ったかを見るため）
+// ストーリーストアの、カスタムアダプタ。標準入力をそのまま本文に、引数を題に入れて返す（何が渡ったかを見るため）
 const userStoryAdapter = `in=$(cat)
 in=$(printf '%s' "$in" | sed 's/"/\\"/g')
 printf '{"title":"args: %s","body":"%s","url":""}' "$*" "$in"
 `
 
-// CM-08: ストーリーの置き場所の.vanda/adapters/ のアダプタは、ファイルの形でもディレクトリの形（直下の run）でも動き、args が渡る。
-// 組込みのアダプタ（github）と同じ名前なら、.vanda/adapters/ のものを使う
-func Testストーリーの置き場所のvanda_adaptersのアダプタはファイルとディレクトリの形で動きargsが渡り組込みのものより先に使われる(t *testing.T) {
+// CM-08: ストーリーストアのカスタムアダプタは、ファイルの形でもディレクトリの形（直下の run）でも動き、args が渡る。
+// 組み込みのアダプタ（github）と同じ名前なら、.vanda/adapters/ のものを使う
+// @vanda:evidence story-adapter-contract
+func Testストーリーストアのカスタムアダプタはファイルとディレクトリの形で動きargsが渡り組み込みのものより先に使われる(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name, adapter, path, args, wantTitle string
@@ -231,8 +281,8 @@ func Testストーリーの置き場所のvanda_adaptersのアダプタはファ
 		{"ファイルの形", "jira-story", ".vanda/adapters/jira-story", `args = ["--project", "APP"]`, "args: --project APP"},
 		{"ディレクトリの形", "jira-dir", ".vanda/adapters/jira-dir/run", `args = ["--dir"]`, "args: --dir"},
 		{"argsなし", "jira-story", ".vanda/adapters/jira-story", "", "args: "},
-		// 組込みの github を使うなら、repository がないので誤りになるか、GitHub に繋ぎに行く
-		{"組込みのgithubと同じ名前", "github", ".vanda/adapters/github", `args = ["--mine"]`, "args: --mine"},
+		// 組み込みの github を使うなら、repository がないので誤りになるか、GitHub に繋ぎに行く
+		{"組み込みのgithubと同じ名前", "github", ".vanda/adapters/github", `args = ["--mine"]`, "args: --mine"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -246,19 +296,18 @@ func Testストーリーの置き場所のvanda_adaptersのアダプタはファ
 			cfg := fmt.Sprintf(reviewConfig, version) + "\n[story]\nadapter = \"" + c.adapter + "\"\n" + c.args + "\n"
 			writeFile(t, r.Root, ".vanda/config.toml", cfg)
 			writeUserAdapter(t, r.Root, c.path, userStoryAdapter)
-			r.git("add", "-A")
-			r.git("commit", "-q", "-m", ".vanda/adapters/ のアダプタを置く")
+			r.g.commitAll("カスタムアダプタを置く", "")
 			s := startServe(t, bin, r.Root, r.Env)
 			var got storyResponse
 			if code, msg := s.get("/api/story?id="+q("#24"), &got); code != 200 {
 				t.Fatalf("ストーリーを読めない（%d）: %s", code, msg)
 			}
 			if got.Title != c.wantTitle {
-				t.Errorf("題: %q（思ったもの %q。.vanda/adapters/ のアダプタに args が渡っていない）", got.Title, c.wantTitle)
+				t.Errorf("題: %q（思ったもの %q。カスタムアダプタに args が渡っていない）", got.Title, c.wantTitle)
 			}
 			// 標準入力には、docs/formats.md の形で、読むストーリーの ID が来る
 			if !strings.Contains(got.Body, `"action"`) || !strings.Contains(got.Body, `"read"`) || !strings.Contains(got.Body, `#24`) {
-				t.Errorf(".vanda/adapters/ のアダプタの標準入力: %q", got.Body)
+				t.Errorf("カスタムアダプタの標準入力: %q", got.Body)
 			}
 		})
 	}

@@ -1,7 +1,7 @@
-// 画面に出す言葉（docs/terms.md の言葉）。
+// 画面に出す言葉（約束リストの用語の言葉）。
 import type { Change, FileType, Flag, Kind, State } from "./api";
 
-export const kindLabel: Record<Kind, string> = { claim: "約束", term: "用語", feature: "機能", file: "ファイル" };
+export const kindLabel: Record<Kind, string> = { spec: "仕様", term: "用語", feature: "機能", property: "性質", truth: "前提", file: "ファイル" };
 
 export const fileTypeLabel: Record<FileType, string> = {
   scenario: "シナリオ",
@@ -13,19 +13,12 @@ export const changeLabel: Record<Change, string> = {
   added: "追加",
   modified: "変更",
   deleted: "削除",
-  renamed: "名前の変更",
   unchanged: "変更なし",
 };
 
-export const changeMark: Record<Change, string> = {
-  added: "+",
-  modified: "~",
-  deleted: "−",
-  renamed: "→",
-  unchanged: "=",
-};
+export const stateLabel: Record<State, string> = { proposed: "提案中", agreed: "承認済" };
 
-export const stateLabel: Record<State, string> = { proposed: "提案中", agreed: "合意済" };
+export const detachedLabel = "承認が失効した";
 
 export const flagLabel: Record<Flag, string> = {
   "ai-proposal": "AI 案",
@@ -35,14 +28,13 @@ export const flagLabel: Record<Flag, string> = {
 
 export const flagHelp: Record<Flag, string> = {
   "ai-proposal": "要求にも質疑にもなく、AI が自分で決めたもの",
-  guess: "AI が確かめずに書いた事実を含むもの",
-  "changed-since-agreement": "前の合意から中身が変わったもの",
+  guess: "AI が確かめずに推し量って書いた所があるもの",
+  "changed-since-agreement": "前の承認から中身が変わったもの",
 };
 
 export const stageLabel: Record<string, string> = {
   plan: "計画",
   implementation: "実装",
-  test: "テスト",
   release: "リリース",
   operation: "運用",
 };
@@ -58,6 +50,5 @@ export const typeLabel: Record<string, string> = {
   "concurrency-test": "同時実行のテスト",
   guardrail: "ガードレール",
   sensor: "センサー",
-  monitoring: "監視",
   "human-review": "人のレビュー",
 };

@@ -1,7 +1,10 @@
-# アノテーションの読み取り: .vanda/adapters/ のアダプタ（.vanda/adapters/ の直下のファイルか、ディレクトリの直下の run）。
+# アノテーションの読み取り: カスタムアダプタ（.vanda/adapters/ の直下のファイルか、ディレクトリの直下の run）。
+# @vanda:evidence annotations-link-evidence
+# @vanda:evidence annotation-adapter-contract
+# @vanda:evidence mistakes-reported-with-fix
 # 設定には adapter = "<名前>" と args だけを書く。args はそのまま引数として渡る。
-# アダプタが失敗したとき、返したものが JSON として読めないときは、審査が止まる。
-# 読むファイルのパターンに当たったのに、アダプタが決まっていないファイルがあると、審査で止まる。
+# アダプタが失敗したとき、返したものが JSON として読めないときは、チェックが止まる。
+# 読むファイルのパターンにマッチしたのに、アダプタが決まっていないファイルがあると、チェックで止まる。
 #
 # 受け渡しの形は docs/formats.md の「`.vanda/adapters/` のアダプタ」。
 # ok は、引数（--mode check）と、標準入力にファイルの場所と行が来ていることを確かめ、決まった名前を返す。
@@ -20,11 +23,13 @@ chmod 755 .vanda/adapters/norun/other
 # ファイルの形のアダプタに、args が渡り、正しい JSON を返せば通る
 cp cases/config-ok.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
 # 引数が違えば、アダプタが失敗する（args が渡っていることの確かめ）
 cp cases/config-ok-wrong-args.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext.*args: --mode other'
 ! stderr '(?m)^panic: '
@@ -32,26 +37,30 @@ stderr 'ext/a\.ext.*args: --mode other'
 # ディレクトリの形のアダプタは、直下の run を動かし、args が渡る
 cp cases/config-dir.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
-# 名前で指したアノテーションの ID は、組込みのアダプタと同じく、約束リストとのつながりを審査する
+# 名前で指したアノテーションの ID は、組み込みのアダプタと同じく、約束リストとのつながりをチェックする
 cp cases/config-ok.toml .vanda/config.toml
 expand .vanda/config.toml
 cp cases/a-no-such.ext ext/a.ext
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext:1: '
 ! stderr '(?m)^panic: '
 cp cases/a.ext ext/a.ext
 
-# 組込みのアダプタ（go）と同じ名前のアダプタが .vanda/adapters/ にあれば、そちらを使う。
-# 組込みの go なら ext/a.ext を Go として読めずに止まるが、.vanda/adapters/go は名前を返すので通る
+# 組み込みのアダプタ（go）と同じ名前のアダプタが .vanda/adapters/ にあれば、そちらを使う。
+# 組み込みの go なら ext/a.ext を Go として読めずに止まるが、.vanda/adapters/go は名前を返すので通る
 cp cases/config-go.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
 # 渡していない行の名前を返す
 cp cases/config-wrong-line.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext'
 ! stderr '(?m)^panic: '
@@ -59,6 +68,7 @@ stderr 'ext/a\.ext'
 # 空の名前を返す
 cp cases/config-empty-name.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext'
 ! stderr '(?m)^panic: '
@@ -66,6 +76,7 @@ stderr 'ext/a\.ext'
 # 0 でない終了コードで終わると、標準エラーに書いた理由がエラーのメッセージに入る
 cp cases/config-reason.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext.*the annotation is misplaced'
 ! stderr '(?m)^panic: '
@@ -73,6 +84,7 @@ stderr 'ext/a\.ext.*the annotation is misplaced'
 # アダプタが失敗する
 cp cases/config-fail.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext'
 ! stderr '(?m)^panic: '
@@ -80,6 +92,70 @@ stderr 'ext/a\.ext'
 # アダプタが JSON として読めないものを返す
 cp cases/config-not-json.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+
+# 行ごとに "annotation": false を返した行は、アノテーションとして数えず、書き方が誤っていても（ID が 2 つ）誤りにしない。
+# 名前を返した行は、今までどおり確かめる（2 行目は約束リストの用語を指すので通る）
+chmod 755 .vanda/adapters/not-annotation
+cp cases/two-lines.ext ext/a.ext
+cp cases/config-not-annotation.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+exec vanda check .vanda/checks/links.toml
+
+# 名前を返した行は、書き方を確かめる（ID が 2 つで止まる）
+chmod 755 .vanda/adapters/both-named
+cp cases/config-both-named.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext:1: '
+! stderr '(?m)^panic: '
+cp cases/a.ext ext/a.ext
+
+# 誤りになる返し方: 渡した行に何も返さない、同じ行に 2 つ、名前と annotation の両方、annotation に false 以外、名前も annotation もない
+chmod 755 .vanda/adapters/no-answer
+chmod 755 .vanda/adapters/twice
+chmod 755 .vanda/adapters/name-and-false
+chmod 755 .vanda/adapters/annotation-true
+chmod 755 .vanda/adapters/annotation-string
+cp cases/config-no-answer.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+cp cases/config-twice.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+cp cases/config-name-and-false.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+cp cases/config-annotation-true.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+cp cases/config-annotation-string.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
+! exec vanda check .vanda/checks/links.toml
+stderr 'ext/a\.ext'
+! stderr '(?m)^panic: '
+chmod 755 .vanda/adapters/neither
+cp cases/config-neither.toml .vanda/config.toml
+expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'ext/a\.ext'
 ! stderr '(?m)^panic: '
@@ -87,6 +163,7 @@ stderr 'ext/a\.ext'
 # 名前のアダプタが、中にも .vanda/adapters/ にもない。場所と直し方が出る
 cp cases/config-missing.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml.*no-such-adapter'
 stderr '\.vanda/adapters/'
@@ -96,6 +173,7 @@ stderr 'ください。'
 # 実行の権限がない。場所と直し方が出る
 cp cases/config-noexec.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/adapters/noexec'
 stderr 'ください。'
@@ -104,6 +182,7 @@ stderr 'ください。'
 # ディレクトリの直下に run がない。場所と直し方が出る
 cp cases/config-norun.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/adapters/norun/run'
 stderr 'ください。'
@@ -112,34 +191,40 @@ stderr 'ください。'
 # アダプタの名前に、空・/・\・.・.. は書けない（.vanda/adapters/ の外を指せないように）
 cp cases/config-name-empty.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml'
 ! stderr '(?m)^panic: '
 cp cases/config-name-slash.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml.*okdir/run'
 ! stderr '(?m)^panic: '
 cp cases/config-name-backslash.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml'
 ! stderr '(?m)^panic: '
 cp cases/config-name-dot.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml'
 ! stderr '(?m)^panic: '
 cp cases/config-name-dotdot.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml'
 ! stderr '(?m)^panic: '
 
-# 組込みのアダプタには args を書けない
+# 組み込みのアダプタには args を書けない
 cp cases/config-builtin-args.toml .vanda/config.toml
 expand .vanda/config.toml
 rm .vanda/adapters/go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml.*args'
 ! stderr '(?m)^panic: '
@@ -147,6 +232,7 @@ stderr '\.vanda/config\.toml.*args'
 # command は、ほかの決まっていない項目と同じく誤りになる
 cp cases/config-command.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr '\.vanda/config\.toml.*command'
 ! stderr '(?m)^panic: '
@@ -154,13 +240,15 @@ stderr '\.vanda/config\.toml.*command'
 # アダプタを書いていない
 cp cases/config-no-adapter.toml .vanda/config.toml
 expand .vanda/config.toml
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 ! stderr '(?m)^panic: '
 
-# パターンに当たるファイルがなければ、アダプタは動かず、通る（上の失敗が ext/a.ext を読んだことによるものだと言えるようにするため）
+# パターンにマッチするファイルがなければ、アダプタは動かず、通る（上の失敗が ext/a.ext を読んだことによるものだと言えるようにするため）
 cp cases/config-fail.toml .vanda/config.toml
 expand .vanda/config.toml
 rm ext/a.ext
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
 -- .vanda/config.toml --
@@ -247,6 +335,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "ok"
+types = ["unit-test"]
 args = ["--mode", "check"]
 -- cases/config-ok-wrong-args.toml --
 version = "${VANDA_VERSION}"
@@ -259,6 +348,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "ok"
+types = ["unit-test"]
 args = ["--mode", "other"]
 -- cases/config-dir.toml --
 version = "${VANDA_VERSION}"
@@ -271,6 +361,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "okdir"
+types = ["unit-test"]
 args = ["--dir"]
 -- cases/config-go.toml --
 version = "${VANDA_VERSION}"
@@ -283,6 +374,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "go"
+types = ["unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"]
 -- cases/config-wrong-line.toml --
 version = "${VANDA_VERSION}"
 
@@ -294,6 +386,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "wrong-line"
+types = ["unit-test"]
 -- cases/config-empty-name.toml --
 version = "${VANDA_VERSION}"
 
@@ -305,6 +398,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "empty-name"
+types = ["unit-test"]
 -- cases/config-reason.toml --
 version = "${VANDA_VERSION}"
 
@@ -316,6 +410,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "reason"
+types = ["unit-test"]
 -- cases/config-fail.toml --
 version = "${VANDA_VERSION}"
 
@@ -327,6 +422,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "fail"
+types = ["unit-test"]
 -- cases/config-not-json.toml --
 version = "${VANDA_VERSION}"
 
@@ -338,6 +434,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "not-json"
+types = ["unit-test"]
 -- cases/config-missing.toml --
 version = "${VANDA_VERSION}"
 
@@ -349,6 +446,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "no-such-adapter"
+types = ["unit-test"]
 -- cases/config-noexec.toml --
 version = "${VANDA_VERSION}"
 
@@ -360,6 +458,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "noexec"
+types = ["unit-test"]
 -- cases/config-norun.toml --
 version = "${VANDA_VERSION}"
 
@@ -371,6 +470,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "norun"
+types = ["unit-test"]
 -- cases/config-command.toml --
 version = "${VANDA_VERSION}"
 
@@ -392,6 +492,7 @@ description = "判定と状態の変化"
 
 [[annotation]]
 paths = ["ext/*.ext"]
+types = ["unit-test"]
 -- cases/config-name-empty.toml --
 version = "${VANDA_VERSION}"
 
@@ -403,6 +504,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = ""
+types = ["unit-test"]
 -- cases/config-name-slash.toml --
 version = "${VANDA_VERSION}"
 
@@ -414,6 +516,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "okdir/run"
+types = ["unit-test"]
 -- cases/config-name-backslash.toml --
 version = "${VANDA_VERSION}"
 
@@ -425,6 +528,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "ok\\x"
+types = ["unit-test"]
 -- cases/config-name-dot.toml --
 version = "${VANDA_VERSION}"
 
@@ -436,6 +540,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "."
+types = ["unit-test"]
 -- cases/config-name-dotdot.toml --
 version = "${VANDA_VERSION}"
 
@@ -447,6 +552,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = ".."
+types = ["unit-test"]
 -- cases/config-builtin-args.toml --
 version = "${VANDA_VERSION}"
 
@@ -458,4 +564,136 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["ext/*.ext"]
 adapter = "go"
+types = ["unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"]
 args = ["--strict"]
+-- .vanda/adapters/not-annotation --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"annotation":false},{"line":2,"name":"用語の説明"}]}'
+-- cases/config-not-annotation.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "not-annotation"
+-- .vanda/adapters/both-named --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"name":"誤った書き方"},{"line":2,"name":"用語の説明"}]}'
+-- cases/config-both-named.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "both-named"
+-- .vanda/adapters/no-answer --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[]}'
+-- cases/config-no-answer.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "no-answer"
+-- .vanda/adapters/twice --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"name":"a"},{"line":1,"annotation":false}]}'
+-- cases/config-twice.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "twice"
+-- .vanda/adapters/name-and-false --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"name":"a","annotation":false}]}'
+-- cases/config-name-and-false.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "name-and-false"
+-- .vanda/adapters/annotation-true --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"annotation":true}]}'
+-- cases/config-annotation-true.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "annotation-true"
+-- .vanda/adapters/annotation-string --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1,"annotation":"false"}]}'
+-- cases/config-annotation-string.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "annotation-string"
+-- cases/two-lines.ext --
+@vanda:evidence a b
+@vanda:term task
+-- .vanda/adapters/neither --
+#!/bin/sh
+cat >/dev/null
+printf '%s' '{"names":[{"line":1}]}'
+-- cases/config-neither.toml --
+version = "${VANDA_VERSION}"
+
+[[layer]]
+id = "model"
+name = "モデル"
+description = "判定と状態の変化"
+
+[[annotation]]
+paths = ["ext/*.ext"]
+types = ["unit-test"]
+adapter = "neither"

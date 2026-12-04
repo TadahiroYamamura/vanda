@@ -1,5 +1,6 @@
 # アノテーションのつながり: アノテーションが指す ID が約束リストにあり、種類が合う
-# （term には用語、feature には機能、claim・evidence・sensor には約束）。合わない組み合わせを全部回す。
+# @vanda:evidence annotations-link-evidence
+# （term には用語、feature には機能、spec・evidence・sensor には仕様）。合わない組み合わせを全部回す。
 # 仕様の型の宣言（TLA+ の TypeOK の中で \in・\subseteq の右に書いた定義）には term か internal があり、feature がない。
 # Go の型（task.go の Task）には term を求めないので、付けなくても通る。
 
@@ -8,73 +9,84 @@ expand .vanda/config.toml
 unquote scenarios/add.txtar
 
 # 元のファイル（どの種類も合う先を指す）では通る
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 
-# @vanda:term が機能の ID（task-add）を指すと止まる
+# `@vanda:term` が機能の ID（task-add）を指すと止まる
 cp cases/term-to-feature.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:2: .*task-add'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:term が約束の ID（task-id-unique）を指すと止まる
-cp cases/term-to-claim.case spec/Task.tla
+# `@vanda:term` が仕様の ID（task-id-unique）を指すと止まる
+cp cases/term-to-spec.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:2: .*task-id-unique'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:feature が用語の ID（task）を指すと止まる
+# `@vanda:feature` が用語の ID（task）を指すと止まる
 cp cases/feature-to-term.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: .*task'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:feature が約束の ID（task-id-unique）を指すと止まる
-cp cases/feature-to-claim.case spec/Task.tla
+# `@vanda:feature` が仕様の ID（task-id-unique）を指すと止まる
+cp cases/feature-to-spec.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:13: .*task-id-unique'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:claim が用語の ID（task）を指すと止まる
-cp cases/claim-to-term.case spec/Task.tla
+# `@vanda:spec` が用語の ID（task）を指すと止まる
+cp cases/spec-to-term.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:10: .*task'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:claim が機能の ID（task-add）を指すと止まる
-cp cases/claim-to-feature.case spec/Task.tla
+# `@vanda:spec` が機能の ID（task-add）を指すと止まる
+cp cases/spec-to-feature.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:10: .*task-add'
 ! stderr '(?m)^panic: '
 cp orig/Task.tla.orig spec/Task.tla
 
-# @vanda:evidence が用語の ID（task）を指すと止まる
+# `@vanda:evidence` が用語の ID（task）を指すと止まる
 cp cases/evidence-to-term.case task_test.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task_test\.go:5: .*task'
 ! stderr '(?m)^panic: '
 cp orig/task_test.go.orig task_test.go
 
-# @vanda:evidence が機能の ID（task-add）を指すと止まる
+# `@vanda:evidence` が機能の ID（task-add）を指すと止まる
 cp cases/evidence-to-feature.case task_test.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task_test\.go:5: .*task-add'
 ! stderr '(?m)^panic: '
 cp orig/task_test.go.orig task_test.go
 
-# @vanda:sensor が用語の ID（task）を指すと止まる
+# `@vanda:sensor` が用語の ID（task）を指すと止まる
 cp cases/sensor-to-term.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: .*task'
 ! stderr '(?m)^panic: '
 cp orig/task.go.orig task.go
 
-# @vanda:sensor が機能の ID（task-add）を指すと止まる
+# `@vanda:sensor` が機能の ID（task-add）を指すと止まる
 cp cases/sensor-to-feature.case task.go
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'task\.go:6: .*task-add'
 ! stderr '(?m)^panic: '
@@ -82,6 +94,7 @@ cp orig/task.go.orig task.go
 
 # TypeOK で使う型（TaskIds）に term も internal もないと止まる
 cp cases/tla-type-no-term.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla.*TaskIds'
 ! stderr '(?m)^panic: '
@@ -89,6 +102,7 @@ cp orig/Task.tla.orig spec/Task.tla
 
 # TypeOK で使う型（Small）の internal を外すと止まる
 cp cases/tla-type-no-internal.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla.*Small'
 ! stderr '(?m)^panic: '
@@ -96,6 +110,7 @@ cp orig/Task.tla.orig spec/Task.tla
 
 # TypeOK で使う型に feature を付けると止まる（アノテーションの行と定義の行のどちらを指すかは決まっていない）
 cp cases/tla-type-feature.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 ! exec vanda check .vanda/checks/links.toml
 stderr 'spec/Task\.tla:[23]: .*feature'
 ! stderr '(?m)^panic: '
@@ -103,6 +118,7 @@ cp orig/Task.tla.orig spec/Task.tla
 
 # TypeOK で使わない定義には、term も internal もなくてよい
 cp cases/tla-not-type.case spec/Task.tla
+commit '(test) チェックの前にコミットする'
 exec vanda check .vanda/checks/links.toml
 cp orig/Task.tla.orig spec/Task.tla
 
@@ -117,18 +133,19 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["**/*.go"]
 adapter = "go"
-
+types = ["unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"]
 [[annotation]]
 paths = ["scenarios/**/*.txtar"]
 adapter = "txtar"
-
+types = ["scenario-test"]
 [[annotation]]
 paths = ["spec/**/*.tla"]
 adapter = "tla"
-
+types = ["model-check"]
 [[annotation]]
 paths = ["db/**/*.sql"]
 adapter = "sql"
+types = ["guardrail"]
 -- .vanda/checks/links.toml --
 [[check]]
 name = "annotation-links"
@@ -144,17 +161,22 @@ definition = "利用者がやること"
 id = "task-add"
 name = "タスクの登録"
 definition = "タスクを足す"
+refines = ["no-lost-task"]
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task", "task-add"]
+refines = ["task-add"]
 statement = "タスクの ID は重ならない"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
+
+[[property]]
+id = "no-lost-task"
+statement = "登録したタスクは失われない"
 -- task.go --
 package task
 
@@ -185,7 +207,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -224,7 +246,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -243,13 +265,13 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
--- cases/term-to-claim.case --
+-- cases/term-to-spec.case --
 ---- MODULE Task ----
 \* @vanda:term task-id-unique
 TaskIds == {"t1", "t2"}
@@ -259,7 +281,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -275,13 +297,13 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
--- cases/feature-to-claim.case --
+-- cases/feature-to-spec.case --
 ---- MODULE Task ----
 \* @vanda:term task
 TaskIds == {"t1", "t2"}
@@ -291,13 +313,13 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-id-unique
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
--- cases/claim-to-term.case --
+-- cases/spec-to-term.case --
 ---- MODULE Task ----
 \* @vanda:term task
 TaskIds == {"t1", "t2"}
@@ -307,13 +329,13 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task
+\* @vanda:spec task
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
 ====
--- cases/claim-to-feature.case --
+-- cases/spec-to-feature.case --
 ---- MODULE Task ----
 \* @vanda:term task
 TaskIds == {"t1", "t2"}
@@ -323,7 +345,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-add
+\* @vanda:spec task-add
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -368,7 +390,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -383,7 +405,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add
@@ -399,7 +421,7 @@ Small == {0, 1, 2}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 Add(t) == tasks' = tasks \cup {t} /\ n' = n + 1
@@ -416,7 +438,7 @@ Unused == {3}
 
 VARIABLES tasks, n
 
-\* @vanda:claim task-id-unique
+\* @vanda:spec task-id-unique
 TypeOK == tasks \subseteq TaskIds /\ n \in Small
 
 \* @vanda:feature task-add

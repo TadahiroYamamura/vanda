@@ -11,13 +11,14 @@ import (
 // 定数は Agreement.cfg と同じ範囲にする（性質を検査した範囲で、前提が起きることを確かめるため）。
 const constants = `CONSTANTS
     Items = {i1, i2}
+    Files = {i1, i2}
     Stories = {A, B}
-    MaxVer = 2
+    MaxFp = 2
 SPECIFICATION Spec
 CHECK_DEADLOCK FALSE
 `
 
-func TestAgreementの性質の前提と合意の場面はどれも一度は起きる(t *testing.T) {
+func TestAgreementの性質の前提と承認の場面はどれも一度は起きる(t *testing.T) {
 	tlc, err := exec.LookPath("tlc")
 	if err != nil {
 		// make check（と CI）は VANDA_REQUIRE_TLC=1 を立てる。黙って飛ばされて、CI で何も確かめていないことに気づかないのを防ぐため
@@ -39,6 +40,14 @@ func TestAgreementの性質の前提と合意の場面はどれも一度は起�
 		{"NeverRepair", true},
 		{"NeverOwnChangeAfterAgree", true},
 		{"NeverBrokenByOwnChangeOnly", false},
+		{"NeverDeletedWithoutAgreement", false},
+		{"NeverAllPassAfterDelete", false},
+		{"NeverCopyOfAgreedProposed", false},
+		{"NeverRenameAgreed", true},
+		{"NeverStoryPassWithDiff", false},
+		{"NeverStoryPassAfterDelete", false},
+		{"NeverAddedThenDeletedIgnored", false},
+		{"NeverReaddedAfterDeletionAgreed", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

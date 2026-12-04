@@ -1,33 +1,41 @@
-# CMD-10 合意: 範囲を 1 つのストーリーにすると、ベースブランチから分かれた点より後に変わったものだけが対象になる。
-# main には合意していない約束（task-id-unique）が残っているが、ストーリー 2 で変えていないので、ストーリー 2 の範囲の審査では止めない。
+# CMD-10 承認: スコープを story にすると、ベースブランチとのマージベースより後に変わったものだけが対象になる。
+# @vanda:evidence check-passes-only-when-agreed
+# main には承認していない仕様（task-id-unique）が残っているが、ストーリー 2 で変えていないので、スコープ story（ストーリー 2）のチェックでは止めない。
 
 exec git init -q -b main
 expand .vanda/config.toml
-exec git add -A
-exec git commit -q -m '#9 約束を足す'
+commit '仕様を足す' '#9'
 
 exec git checkout -q -b story-2
 
-# ストーリー 2 で足した約束に合意していなければ、ストーリー 2 の範囲でも止まる
+# ストーリー 2 で足した仕様を承認していなければ、スコープ story（ストーリー 2）でも止まる
 cp cases/b.toml .vanda/promises/b.toml
-exec git add -A
-exec git commit -q -m '#2 約束を足す'
+commit '仕様を足す' '#2'
 ! exec vanda check .vanda/checks/story.toml --base main
 stderr 'b\.toml.*task-title-required'
 ! stderr 'task-id-unique'
 ! stderr '(?m)^panic: '
 
-# 合意すれば、ストーリー 2 の範囲では通る
-agree .vanda/agreements/story-2.toml '#2' claim task-title-required fp/claim-b.json
-exec git add -A
-exec git commit -q -m '#2 約束に合意する'
+# 承認すれば、スコープ story（ストーリー 2）では通る
+agree .vanda/agreements/story-2.toml '#2' spec task-title-required fp/spec-b.json
+commit '仕様を承認する' '#2'
 exec vanda check .vanda/checks/story.toml --base main
 
-# 全部の範囲では、main の合意していない約束で止まる
+# スコープ all では、main の承認していない仕様で止まる
 ! exec vanda check .vanda/checks/all.toml
 stderr 'a\.toml.*task-id-unique'
 ! stderr 'task-title-required'
 ! stderr '(?m)^panic: '
+
+# ストーリー 2 で、マージベースにあった仕様を消すと、一度も承認していなくても、スコープ story（ストーリー 2）では消したことへの承認を求める
+cp cases/a-without-spec.toml .vanda/promises/a.toml
+commit '仕様を消す' '#2'
+! exec vanda check .vanda/checks/story.toml --base main
+stderr '仕様 task-id-unique を消したことに、まだ承認していません'
+! stderr '(?m)^panic: '
+agree -deleted .vanda/agreements/story-2.toml '#2' spec task-id-unique
+commit '仕様を消したことを承認する' '#2'
+exec vanda check .vanda/checks/story.toml --base main
 
 -- .vanda/config.toml --
 version = "${VANDA_VERSION}"
@@ -53,32 +61,57 @@ id = "task"
 name = "Task"
 definition = "A thing to do"
 
-[[claim]]
+[[spec]]
 id = "task-id-unique"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "Task IDs are unique"
 rationale = "Tasks are referred to by ID"
 condition = "always"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
+
+[[feature]]
+id = "task-add"
+name = "Adding a task"
+definition = "Add a task"
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "Registered tasks are never lost"
+-- cases/a-without-spec.toml --
+[[term]]
+id = "task"
+name = "Task"
+definition = "A thing to do"
+
+[[feature]]
+id = "task-add"
+name = "Adding a task"
+definition = "Add a task"
+refines = ["no-lost-task"]
+
+[[property]]
+id = "no-lost-task"
+statement = "Registered tasks are never lost"
 -- cases/b.toml --
-[[claim]]
+[[spec]]
 id = "task-title-required"
-subjects = ["task"]
+refines = ["task-add"]
 statement = "Every task has a title"
 rationale = "Tasks are listed by title"
 condition = "always"
 layers = ["model"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "task_test.go"
--- fp/claim-b.json --
-{"condition":"always","evidence":[{"detail":"task_test.go","layers":["model"],"stage":"test","type":"unit-test"}],"id":"task-title-required","layers":["model"],"rationale":"Tasks are listed by title","statement":"Every task has a title","subjects":["task"]}
+-- fp/spec-b.json --
+{"condition":"always","evidence":[{"detail":"task_test.go","layers":["model"],"stage":"implementation","type":"unit-test"}],"id":"task-title-required","layers":["model"],"rationale":"Tasks are listed by title","refines":["task-add"],"statement":"Every task has a title"}

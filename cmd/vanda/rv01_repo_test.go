@@ -23,13 +23,15 @@ type rvRepo struct {
 	used    map[string]bool
 }
 
-// newRVRepo は、root に git のリポジトリを作り、main ブランチに、約束の対象に使う用語だけの最初のコミット（ストーリー firstStory）を置く。
+// newRVRepo は、root に git のリポジトリを作り、main ブランチに、仕様の対象に使う用語だけの最初のコミット（ストーリー firstStory）を置く。
 func newRVRepo(t fataler, root, version, firstStory string, pick rvPick) *rvRepo {
 	r := &rvRepo{t: t, g: newRVGit(t, root), root: root, pick: pick, heads: map[string]int{}, branch: "main",
 		state: newRVState(), used: map[string]bool{}}
 	r.g.run("init", "-q", "-b", "main")
 	writeFile(t, root, ".vanda/config.toml", rvConfig(version))
-	r.state.items[rvBaseTerm] = rvItem{kind: "term", fields: map[string]string{"name": "もと", "definition": "約束の対象"}}
+	r.state.items[rvBaseTerm] = rvItem{kind: "term", fields: map[string]string{"name": "もと", "definition": "変えない用語"}}
+	r.state.items[rvBaseProperty] = rvItem{kind: "property", fields: map[string]string{"statement": "もとの性質"}}
+	r.state.items[rvBaseFeature] = rvItem{kind: "feature", fields: map[string]string{"name": "もとの機能", "definition": "仕様が refines する機能"}}
 	r.flush()
 	r.commit(firstStory)
 	return r
@@ -57,7 +59,12 @@ func (r *rvRepo) addItem(kind, id string, file int) {
 	case "term", "feature":
 		f["name"] = fmt.Sprintf("名前 %d", n)
 		f["definition"] = fmt.Sprintf("定義 %d", n)
-	case "claim":
+	case "property":
+		f["statement"] = fmt.Sprintf("文 %d", n)
+		f["rationale"] = fmt.Sprintf("理由 %d", n)
+	case "truth":
+		f["statement"] = fmt.Sprintf("文 %d", n)
+	case "spec":
 		f["statement"] = fmt.Sprintf("文 %d", n)
 		f["rationale"] = fmt.Sprintf("理由 %d", n)
 		f["condition"] = fmt.Sprintf("条件 %d", n)
@@ -71,15 +78,20 @@ func (r *rvRepo) addItem(kind, id string, file int) {
 
 // rvItemFields は、種類ごとの、変えられる項目。
 func rvItemFields(kind string) []string {
-	if kind == "claim" {
+	switch kind {
+	case "spec":
 		return []string{"statement", "rationale", "condition", "evidence.detail"}
+	case "property":
+		return []string{"statement", "rationale"}
+	case "truth":
+		return []string{"statement"}
 	}
 	return []string{"name", "definition"}
 }
 
 func (r *rvRepo) item(id string) rvItem {
 	it, ok := r.state.items[id]
-	if !ok || id == rvBaseTerm {
+	if !ok || id == rvBaseTerm || id == rvBaseFeature || id == rvBaseProperty {
 		r.t.Fatalf("ID %s は変えられる項目でない", id)
 	}
 	return it
@@ -240,13 +252,8 @@ func (r *rvRepo) deleteFile(n int) {
 
 // commit は、作業ツリーのすべてをコミットする。story が空なら、メッセージにストーリーの ID を入れない。
 func (r *rvRepo) commit(story string) {
-	r.g.run("add", "-A")
 	// メッセージを毎回違うものにして、git の履歴で見分けやすくする
-	msg := fmt.Sprintf("中身を変える（%d）", r.next())
-	if story != "" {
-		msg = story + " で" + msg
-	}
-	r.g.run("commit", "-q", "--allow-empty", "-m", msg)
+	r.g.commitAll(fmt.Sprintf("中身を変える（%d）", r.next()), story)
 	parent := -1
 	if h, ok := r.heads[r.branch]; ok {
 		parent = h
@@ -281,7 +288,7 @@ func (r *rvRepo) ancestors(c int) []int {
 	return xs
 }
 
-// mergeBase は、ベースブランチ base と今のブランチが分かれた点を、テストの中の履歴から決め、git の答えと合うかも確かめる。
+// mergeBase は、ベースブランチ base と今のブランチのマージベースを、テストの中の履歴から決め、git の答えと合うかも確かめる。
 func (r *rvRepo) mergeBase(base string) rvCommit {
 	inBase := map[int]bool{}
 	for _, c := range r.ancestors(r.heads[base]) {
@@ -290,21 +297,27 @@ func (r *rvRepo) mergeBase(base string) rvCommit {
 	for _, c := range r.ancestors(r.heads[r.branch]) {
 		if inBase[c] {
 			if got := r.g.run("merge-base", base, "HEAD"); got != r.commits[c].hash {
-				r.t.Fatalf("分かれた点が合わない: git は %s、テストの中の履歴は %s", got, r.commits[c].hash)
+				r.t.Fatalf("マージベースが合わない: git は %s、テストの中の履歴は %s", got, r.commits[c].hash)
 			}
 			return r.commits[c]
 		}
 	}
-	r.t.Fatalf("%s と %s に分かれた点がない", base, r.branch)
+	r.t.Fatalf("%s と %s のマージベースがない", base, r.branch)
 	return rvCommit{}
 }
 
-// branchView は、ベースブランチ base での、レビュー単位がブランチのときの期待値。作業ツリーの書きかけの変更も含める。
+// head は、今のブランチの HEAD のコミット。
+func (r *rvRepo) head() rvCommit { return r.commits[r.heads[r.branch]] }
+
+// branchView は、ベースブランチ base での、レビュー単位がブランチのときの期待値。マージベースの中身と HEAD のコミットの中身を比べ、
+// 作業ツリーの書きかけの変更（コミットしていないもの）は含めない（仕様 review-view-branch）。
 func (r *rvRepo) branchView(base string) map[rvEntry]bool {
 	mb := r.mergeBase(base)
 	verifyCommit(r.g, mb.hash, mb.state)
+	head := r.head()
+	verifyCommit(r.g, head.hash, head.state)
 	verifyWorkTree(r.t, r.root, r.state)
-	return rvBranchView(mb.state, r.state)
+	return rvBranchView(mb.state, head.state)
 }
 
 // storyView は、ストーリー story の、レビュー単位がストーリーのときの期待値。

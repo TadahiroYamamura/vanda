@@ -1,16 +1,13 @@
 package check
 
 import (
-	"os"
-	"path/filepath"
-
 	"github.com/TadahiroYamamura/vanda/internal/annotation"
 	"github.com/TadahiroYamamura/vanda/internal/diag"
 )
 
-var targetKind = map[string]string{"term": "term", "feature": "feature", "claim": "claim", "evidence": "claim", "sensor": "claim"}
+var targetKind = map[string]string{"term": "term", "feature": "feature", "spec": "spec", "evidence": "spec", "sensor": "spec"}
 
-// annotationLinks は、アノテーションのつながりの審査。
+// annotationLinks は、アノテーションのつながりのチェック。
 func (e *env) annotationLinks() []diag.Error {
 	errs := append([]diag.Error{}, e.annErrs...)
 	if e.listErrs != nil {
@@ -52,7 +49,7 @@ func (e *env) specTypes() []diag.Error {
 		if !e.isTLA(f) {
 			continue
 		}
-		src, err := os.ReadFile(filepath.Join(e.root, filepath.FromSlash(f)))
+		src, err := e.read(f)
 		if err != nil {
 			continue // 読めないことは、アノテーションの読み込みの誤りとして出ている
 		}
@@ -64,11 +61,11 @@ func (e *env) specTypes() []diag.Error {
 					term = true
 				case "feature":
 					// 直すのはアノテーションなので、定義ではなくアノテーションの行を指す
-					errs = append(errs, diag.Error{File: f, Line: a.Line, What: "仕様の型 " + ty.Name + "（TypeOK で使っています）に、@vanda:feature が付いています", Fix: "型には @vanda:term <用語の ID> か @vanda:internal <理由> を付け、@vanda:feature は操作の定義に付けてください"})
+					errs = append(errs, diag.Error{File: f, Line: a.Line, What: "TLA+ の仕様の型 " + ty.Name + "（TypeOK で使っています）に、@vanda:feature が付いています", Fix: "型には @vanda:term <用語の ID> か @vanda:internal <理由> を付け、@vanda:feature は操作の定義に付けてください"})
 				}
 			}
 			if !term {
-				errs = append(errs, diag.Error{File: f, Line: ty.Line, What: "仕様の型 " + ty.Name + "（TypeOK で使っています）に、@vanda:term も @vanda:internal もありません", Fix: "定義のすぐ上のコメントに、@vanda:term <用語の ID> か @vanda:internal <理由> を書いてください"})
+				errs = append(errs, diag.Error{File: f, Line: ty.Line, What: "TLA+ の仕様の型 " + ty.Name + "（TypeOK で使っています）に、@vanda:term も @vanda:internal もありません", Fix: "定義のすぐ上のコメントに、@vanda:term <用語の ID> か @vanda:internal <理由> を書いてください"})
 			}
 		}
 	}

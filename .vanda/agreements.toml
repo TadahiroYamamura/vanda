@@ -1,0 +1,1650 @@
+[[agreement]]
+kind = "truth"
+key = "repository-code-not-malicious"
+fingerprint = "sha256:6c063f197f0c0ae715d533c610516390813061d5bb39542fe8fabd1efb644d0a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:27:27+09:00
+story = "#4"
+
+[[agreement]]
+kind = "truth"
+key = "unchecked-not-released"
+fingerprint = "sha256:ef8f5e33e3a755b8530bad7439b236765907a2828a0fc1f985ab27058cc87e87"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:27:44+09:00
+story = "#4"
+
+[[agreement]]
+kind = "truth"
+key = "user-device-not-compromised"
+fingerprint = "sha256:6283a35c390ed1463ffd0f319b422938ac7f91cbd07614339787758cd69c86cf"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:51:00+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "adapter"
+fingerprint = "sha256:eb930745559e5ef97f23c28346c4d5849ac430d79da367743b1984334b43d017"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:52:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "adapter-dir"
+fingerprint = "sha256:c86c809fcb2068f4a74bd362cc9e56b7c08c55c5807d3a705ffe601f1bdb7bd8"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:52:09+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "agreed"
+fingerprint = "sha256:c9075df7853d7ee63d8ab0cc32fece6c4a919c918b4725f08a07f53f9f5cff77"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:52:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "agreement"
+fingerprint = "sha256:f8d0dc79bbf7f300deaef227efb8569fcfe1057e95ed18ec6489353bf1f6a2e3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T10:52:17+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "agreement-check"
+fingerprint = "sha256:613861d813998179cd1d1c03ec044b87b5f47d2184a4dd7ac49c21b675b5d140"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T13:29:31+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "agreement-record"
+fingerprint = "sha256:21235e25524ca40df7166e8a0197ab61b69c8ab71c98a4feac76002834d0dcf7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:41:52+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "agreement-targets-check"
+fingerprint = "sha256:49c545c550f082e4091174d0dbbb42f42969367be172c70477b16d04b5b14fe8"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:41:57+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "ai-proposal"
+fingerprint = "sha256:e192ec921664bbc089538d8ee8e14e886491242c72c8ff7b586c1f2ef929d2eb"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:03+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "annotation"
+fingerprint = "sha256:84d32668ecf80e68cb27c0c689b29068ea9363a06c1e048cd113c19619f25a37"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:04+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "annotation-links-check"
+fingerprint = "sha256:e2781c585e12fc15dfecb822fd959cd71b5ca07fbd905025dd40e04736a5146a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:06+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "base-branch"
+fingerprint = "sha256:8dbc3ce519ac62d6d6bf341cbb2f6717fe332394cdc487215000e7b319714c7a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "branch-point"
+fingerprint = "sha256:f181a930580b32f9c9e8c849c36b2e8d72636d2401c1f4d966f1fbdc26847349"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:10+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "builtin-adapter"
+fingerprint = "sha256:62b4e9feeb85ab2fbc9da179f925c957d51c6ba01eff5167fd75126edf41e50d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "changed-since-agreement"
+fingerprint = "sha256:e0e8dd1c2f193bafa5650cad11c1f726888e9c4eb9c6e5dc87d6491516831a48"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:31+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "check"
+fingerprint = "sha256:064555e29a96d225e82771dd6478c6f997189e0dd1f1f208f386055c41ef84c7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "check-config"
+fingerprint = "sha256:04f21ad909d2cefceeb56cbfc4e808a7d307814d4c0bf60e26b20f091ede2bcf"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:38+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "check-config-dir"
+fingerprint = "sha256:5f16cec9e73ccf454cff584b1c1452a80690946c2f419a3cc6ece3d23523ea45"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:48+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "check-scope"
+fingerprint = "sha256:e02367c4d75c4839836a26f5503ca2c347e3f9194aee1db49bfc24f5c63c99c7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "concurrency-test"
+fingerprint = "sha256:e3f5d5c56c18610b023df074d0d114dbaba7ccd03eb0ffa9193d75ad8c0d7c29"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:54+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "config-file"
+fingerprint = "sha256:55a87ad1112cf279cac36c20d49950cf19d99ea95073bb25e23051bde9c32f37"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:42:57+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "core-feature"
+fingerprint = "sha256:b8fd5f2ae48f0472d745486cea534229d143c08da7b2acc6ad1f5e6aff2364a3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:00+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "cross-check"
+fingerprint = "sha256:4b544efeca749bc08ccddd01ae7174b4e15d7690234d4fa71c0d7b5ef2d0c75b"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:04+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "custom-adapter"
+fingerprint = "sha256:1de743a9b0aac44acb22eb13545dbbd3e6e65d0f53c9d8b396179c92d44af4b5"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:19+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "default-agreement-record-file"
+fingerprint = "sha256:e14d8b05da3aedeb9dbd6eec9e53dcd6de342614cb1d6998aad7f4a89018338d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:23+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "default-promise-list-file"
+fingerprint = "sha256:e14a026f65b01dcc65b40d7136e6eeb5bb508257c656ce7c4ab9a0bf6a4c64fd"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:28+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "detached"
+fingerprint = "sha256:f3518a5c984c358ded31b25216d19a23779c23214e91b4e69758e0473d7098eb"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:31+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "error"
+fingerprint = "sha256:f0198edeac9e06ae926b535375f5f62422d1056b999cca5e47b2de5d8b869592"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:32+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "evidence"
+fingerprint = "sha256:9c28f8b2f30c7d1eaa8176e051e725da2c2de5fb18d7cbc9ee7bf4d36e2ae57a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:33+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "evidence-first-development"
+fingerprint = "sha256:c0e99de3d44c72bc94d978dfb4b94a95bd4c27cdafd2d217cd3e3083671592e9"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "evidence-plan"
+fingerprint = "sha256:81252dd815306cf64c680cc6ac9cf4b5636a2eff94b43c68bd2f6424f03583c7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "evidence-present-check"
+fingerprint = "sha256:69cc56ecc44ec18688f9b5c5a1915843dbc878a0d519fbffcaf6e9be4dd8feb6"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:48+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "evidence-type"
+fingerprint = "sha256:1f8b0852daf29fd5a47d10341683e4aeb372b0a770102e824dd0d95725755d1b"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "feature"
+fingerprint = "sha256:e187ec55c1aeffb7ae86e2c908475a0742c47a52c2beac94914347de43ca8664"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:52+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "fingerprint"
+fingerprint = "sha256:56c8533ea3d4e7d5f93863a973180ccf4f2ca82fcf14d609c2c1d187ea2eea42"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:54+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "flag"
+fingerprint = "sha256:61ef3150bbc9b00886dfa919724c9a9294365870e2f5294932b33b931e4ab36e"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:43:58+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "formal-feature"
+fingerprint = "sha256:4bd1645ad6bb797b1fde8e91500ecb6eacce09eb7aa1ce7295b2ff9c1eb7423d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:00+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "guardrail"
+fingerprint = "sha256:3e76eec7fba679ac1354c749fe0bec90c36bcd845aa7dfa507434394a09025b1"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:03+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "guardrail-definition"
+fingerprint = "sha256:3eaa563247edef6544ce7832cd442ff87c7cc126e9a9903c343edb9cfcc368db"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:05+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "guardrail-evidence"
+fingerprint = "sha256:441b41d500e91b3f8bc1eba2b949f6fea6852c9f571fea92d4a55fe02145ce56"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:07+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "guess"
+fingerprint = "sha256:2bf1442201a123e8cec4e5b178093b70a0b1e9c12591de2ba45cf4abaae2efc3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "human-review"
+fingerprint = "sha256:7ba7f077bc2fa5d5e6bb2b2bfbd8745c2657cc6b1346d304a75abd3903d72285"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:11+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "implementation-stage"
+fingerprint = "sha256:0afe3675815820105630e81773e8b9421831d227982254b629fece11139d25e2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "interface-test"
+fingerprint = "sha256:7add24244db6afa36236d14e7c22c562754dc2a1111c094b9326c74766d375a4"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:18+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "item"
+fingerprint = "sha256:c225f313120b472456d1fdb75f59b2b4bff8064774f2143c9c4152b30d0de0ec"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:21+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "layer"
+fingerprint = "sha256:9d4f5fde59ee9d2bf384d78059186aca99edc5c4359a8619cf31ef24a040e40a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:23+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "mistake"
+fingerprint = "sha256:4b6dd17a81d63e43fccd05dbbf0bcbc846154297502c116ed10d526858a0925d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "model-check"
+fingerprint = "sha256:bc09a82b9d7bbfe8552ec00297b2d8815fd35c73ba5d2a67e75207d12c9ce23a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "operation-stage"
+fingerprint = "sha256:3eb02820026c8acffaf76378914625c97358c6e4840352a3310c623debb35bf1"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:39+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "oracle"
+fingerprint = "sha256:b9898f3b4214d7a11ac068d74beb045734994c05a3dcd3e9c9af2132c92ba311"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:42+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "origin"
+fingerprint = "sha256:682e2be1f445c26ba21f61f8f61609381d38cc3bcbb82e8bc217db0d92c6f5ce"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:45+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "plan-stage"
+fingerprint = "sha256:9f6443fc30dd91c5998830d0874a9c23ec2a2a76d06172f57ea6d17ecc90775a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:47+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "promise-list"
+fingerprint = "sha256:afef70d49030429e0cc05984421663b982f8fd6ca3d1ba74ef56f7c7c0d7c20e"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:49+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "promise-list-shape-check"
+fingerprint = "sha256:8c7b6d2a11952dac2232f2d5e3d89007c1894613f6fc9a0f60e0ec7f40af417a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:51+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "proof"
+fingerprint = "sha256:a6f02d9a33f33fe92a3225c11f7c670b85c26bcddecec6328f51c296a8b0d4b9"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:44:59+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "property"
+fingerprint = "sha256:44082aece984007508183403430564db2a5c932e29da21dc560a5b908ef9be38"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "proposed"
+fingerprint = "sha256:489a3ad848a3ae14dfb393efb26076980cd69bdbc479b4285ecc0b713bf3d0bd"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:06+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "random-check"
+fingerprint = "sha256:7d9af988093b037f77b262f23f9ce08834454fd3f9a8e0f45c602770b11b3ced"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:32+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "reference"
+fingerprint = "sha256:b7fb3c00a74007e4a10394f529ac85014b2338848dc0e5036e57a4e9beafc3cf"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:36+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "refine"
+fingerprint = "sha256:f6bfc36b1522eca466bba5f0dfaebe54c915a7e958e2b606057e34899ea34599"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:36+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "release-stage"
+fingerprint = "sha256:fb416e2efad1e2fdab079e5e89a7965fac8817ba2b5a0bd8a649df6ab07ed8e2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:40+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "scenario"
+fingerprint = "sha256:785274722673709070e4b068b0d34f289206cbfa3c7010d9ff25cfc2477c63f9"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:41+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "scenario-test"
+fingerprint = "sha256:b582a758bc5a0bd34e1f5fbf3e908ae0b27260a323062600cd516b079cef0c17"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:43+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "sensor"
+fingerprint = "sha256:71cec0fee429a4f5f6721ee716de75ae176767d8b450db382391fea1b494e314"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:45+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "sensor-evidence"
+fingerprint = "sha256:6ee1092cb1b61b2317fcf0344ab6f18fb0f28f299b9d116086adbaa14faf8569"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:45:46+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "sensor-location"
+fingerprint = "sha256:daa50241f99718103fcbfabdbbbc42bf7f6fb78d2f03b87acd341fdfa3f37942"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "software"
+fingerprint = "sha256:7794e8443b57c498b6acb7eda7bd412ae5942d9e7a4046b230dfaf0d326e42c7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:06+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "spec"
+fingerprint = "sha256:b2d8a1065dfb2ae45ba9417aa5946f8d0436bf74fe5051956d974d2d1b5c1c75"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "stage"
+fingerprint = "sha256:3399ca1e2d37bb9b5c8680eb904044913f26c109dedbd454511ccfa07cc36672"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:07+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "story"
+fingerprint = "sha256:faa324d396fa1164de6769624f6633cc05cec243e9a88d7a56f02cab4bcb336d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:09+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "story-origin-check"
+fingerprint = "sha256:7fa8c27179565ca1a38eab1a91ab5a8efa0e830e80fdca5f195768eb74a63e50"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:14+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "story-store"
+fingerprint = "sha256:949c0d49dc68b2361cece78e531ca85147b12b41eac8f5077974d6441738d6a8"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "story-trailer"
+fingerprint = "sha256:dd4d092cbfb0fab3207e6b4a208aae7cad7426db4437d3059949c62c0e426983"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:28+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "term"
+fingerprint = "sha256:9876f2458244cf508236b664c7d37e0791cf9f686dce9999a962f12b18d6ae77"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:36+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "sufficiency"
+fingerprint = "sha256:ad9042e82074189debac4f472aaa6be540381f6732dd08929388ee09afc51e2b"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:38+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "tier"
+fingerprint = "sha256:f5b482478930cf027ecdc99f21ac230898d9cc83093821f2e6d3c76c2c65058a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:39+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "truth"
+fingerprint = "sha256:63ffc6f9a1f5e8b29f07557a5f561d9a363bd026fc03bcc0120330084d65924d"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:42+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "unit-test"
+fingerprint = "sha256:3540d86bb2b3a2c21a7afd84ba223600d97841c73e874fedfbddc6638c501f01"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:47+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "unread-files-check"
+fingerprint = "sha256:cb3e10b271c714bf3a8255d45d061f56f1d324f3298b0bc2e9c32f0e225f01a3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "vanda"
+fingerprint = "sha256:52d1b5cc05bf962603622cb730dd5b1b021325cabdfbd40996214b26c722c981"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:46:58+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "vanda-dir"
+fingerprint = "sha256:787afb23901752bb6ffacbe051999a3d798a9ea58370fb18f1b9d85d7a8d07b2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:47:01+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "vanda-server"
+fingerprint = "sha256:e4c81930b15fddd18c9c63e18d9b1aa7a3d2b67c1cb5e681a836d9d103e5c137"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:47:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "accountability-by-design"
+fingerprint = "sha256:3a3936f3ebe348f36f6fe9cf9e4d7002ee2d72726b8d05d28d9b59d3ce44354c"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:47:31+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "accountability-level-shown"
+fingerprint = "sha256:c3c2e3c300ddee8faa0e62f5b81aa636c533c4e7c1dfc660a39751d834a31c12"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:54:36+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "accountability"
+fingerprint = "sha256:2be5a87a526970672437baa1a0fcbd5840d13645eb0614c54265c161ce9f4418"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:54:54+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "countermeasure"
+fingerprint = "sha256:b81239f337c862a824b5a1fe9db5ceae749dc1fa8ddf19573cba524d0cfe83d0"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:55:23+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "deviation"
+fingerprint = "sha256:a5da3a2b767fa1689ab9be94e09953ff70a89459bd375f6b710f5a7003efea6a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:55:30+09:00
+story = "#4"
+
+[[agreement]]
+kind = "term"
+key = "deviation-kind"
+fingerprint = "sha256:43eaef027be233e62c53efa5bc1f9ca2b26b70f4f353c8512e7df36a362906d3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:55:37+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "accountability-by-design"
+fingerprint = "sha256:26ba7119ecc723fa66a9010179a5325820d5e4595ef8330f74d355b2537b1133"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:55:49+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "actor-recorded"
+fingerprint = "sha256:5ab710b33048b4f2e9ffb47068c0110d564f5dc0fceb8f5b17f70d3bea891395"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:57:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "adopt-in-existing-project"
+fingerprint = "sha256:50f578b9378f82f7a46bd69d310b7f9b8dd02118a0ba84370404cb19af0f04da"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:57:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "adopt-in-new-project"
+fingerprint = "sha256:87758a8c4960bff0afd555f9f2aba64eb2182713419f1b0261758a56830eca47"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:58:03+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "agreement-authentic"
+fingerprint = "sha256:7cb6c5dc6b22594bbdf77588f3c64dedd881ec4468ef6e6cdc98dafc0eea5694"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:58:43+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "ai-output-flagged"
+fingerprint = "sha256:46e96b2136160596c0c51d65665cc3d9d026f1f1baad5b2242298072287fdb45"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:58:47+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "change-traceable"
+fingerprint = "sha256:24d256e788b10769a45f5e5702e6d0e98eb73e2e11fa3fbe35522eb097abb8cb"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:58:49+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "controlled-deviation"
+fingerprint = "sha256:7945df593718bbf532d0155cc38d7bccdf7ff756d223ba547b6b95964d9bf7a1"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:00+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "developer-confirmation-recorded"
+fingerprint = "sha256:e71296b3a5c5f366f0e8defb4de40957f9ee9f2db79cebe7706f4b1b1fb59dd4"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "deviation-anticipated"
+fingerprint = "sha256:58660451772d33823236acc25559288175c33db44f0cf7777df35f762ab2f437"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:18+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "deviation-detected-early"
+fingerprint = "sha256:1173c4137235959073814dc4df28c01139ccfbf994852c68878dedea05086dfc"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:23+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "easy-to-use"
+fingerprint = "sha256:2a73baed26acf4f5f121880577e596b6e063b2336b3d773cdbd0c9556813a7f7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "falsification-condition-shown"
+fingerprint = "sha256:a3f078525491f4abc022daff8a3f166627d3385e98c9e39e7841a6a1a79b363f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:40+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "fatal-situation-avoided"
+fingerprint = "sha256:26a447938246743d4d7d680f5920e81dd98179c036db78a6a20486110798b310"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:44+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "feedback-through-developer"
+fingerprint = "sha256:7a79877d0580ae29c34b02e5e461c2d30b28b61f4b1e93249d6e1c85f2a10407"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "judge-without-reading-code"
+fingerprint = "sha256:a30fcaaeb799d40523e6b28852c9e324bb82c00af876cbbd85659095623eb17f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:53+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "risk-judged-attention-spent-well"
+fingerprint = "sha256:1b724f9f0b68dcbdf12a57a2b793ed944e6e4ae9b50722924c16c1ab801d60b7"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T21:59:58+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "severe-loss-visible"
+fingerprint = "sha256:2bcc0a85bfca67ff6e08c4dec4bfa7e178ce5dc23a894ae3dd38075b64b1dbd4"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:00:04+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "spec-backed-by-valid-evidence"
+fingerprint = "sha256:7e13cee133e17c09f2d41b143acf43cc663b8ea27e023c96a2461ed31de76909"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:00:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "sufficiency-recorded"
+fingerprint = "sha256:5701f8085d23b5e2340ecf2392d5a578e0887c0e7500574734d44ca6995b60e8"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:00:11+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "unagreed-change-blocked"
+fingerprint = "sha256:b858e3cd4b79d59cf4dd6c575bb7c0e9ef2045ec9e49fa10d02ba2a3aea7e490"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:00:18+09:00
+story = "#4"
+
+[[agreement]]
+kind = "property"
+key = "user-pc-and-secrets-safe"
+fingerprint = "sha256:518b95dfb349d8a42c97a9e99b01e0e21d881a1eaee80d6f387ffb4e18e93213"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:00:20+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "agree-on-seen-content"
+fingerprint = "sha256:4dd9825edb1fde388a3cff79be752e77eef85a42cf0d8c879edc288f0f3ec9b2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:04:43+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "block-specs-without-evidence"
+fingerprint = "sha256:3dcea7ceb18e77337642c386ce59f1c7daba7b8a6afd22e925c3ccbe1bb3e12e"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:06:24+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "block-unagreed-changes"
+fingerprint = "sha256:788fe8e771a97770dd8924758fb262810d75261a47566d9958c3f54ed51222c3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:06:33+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "compare-contents"
+fingerprint = "sha256:474df67d33e6d6a4fd1ba22a2e30b10bbd351c208b84ac10cc00c097a85d273f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:08:29+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "create-vanda-dir"
+fingerprint = "sha256:cf93dfddc8aec9d914e9bc47fc40ab3b8585f94fda32bb10275b40541ae1ec6b"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:14:19+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "detach-changed-agreement"
+fingerprint = "sha256:0022a5f9cfdb9425ccc763c369f489a224909b6e87a2622ee530a94169716414"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:14:31+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "keep-secrets-unwritten"
+fingerprint = "sha256:a8305900bdf59228fbdf845e88d1dfd8f2c3e6abc1114314c3fd5bf088313956"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:14:53+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "link-changes-to-story"
+fingerprint = "sha256:c44d0239ef0c6cd1010bce67293318c7e2c6e486fe2806f4a051490e1d04ea06"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:15:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "list-story-changes"
+fingerprint = "sha256:0d44feb2006db813fe7d94b03c1a563cb16ac6ac7e22d0f9a19105ffbc49b62f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:17:03+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "raise-flags"
+fingerprint = "sha256:a539af89a0471e7894c573ecc17c8fb6a49cdfa300d183744db41b00100912a8"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:17:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "link-evidence-by-annotation"
+fingerprint = "sha256:df2c4b35cc3edcd5321aacdd842d4678be9fd590030fde397eeed525ab3aa063"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:18:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "report-mistakes"
+fingerprint = "sha256:fdb1520583646af361ef80e8b5ef16dc69d694c4069234d8bf506d49381c6372"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:18:37+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "require-formal-evidence-for-core"
+fingerprint = "sha256:f417c9e8bd67634299a3d13a0fb801b9118a61b7c2893bf27cfc2b3db72a40a3"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:18:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "revoke-agreement"
+fingerprint = "sha256:b82a9cc727a8bcfe345e1030cb0de431e8899cbadcb3423f728a93189762682c"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:19:24+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "serve-local-only"
+fingerprint = "sha256:fdc6fa816c0d1d822c85d8de060b2f51942378158bd40a5b3085d8867cba56ad"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:19:41+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "show-item-detail"
+fingerprint = "sha256:327e1fd75037719a19f7d667f91cf8dcf1e5247ec83aa0c111e5b23732b9be16"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:20:03+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "show-item-history"
+fingerprint = "sha256:77cd83cd247f68bf63c6f792ad22429588263e8b42936f9a293e17e2e32a6e57"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:20:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "show-story"
+fingerprint = "sha256:8929c3e2d255825d4121740ca20383a78361e470b67c2ca1906f86a8e3151e4f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-25T22:20:55+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "agreement-detached-when-content-changes"
+fingerprint = "sha256:a2d9d4573a0463906b8151c26fcd179c8265b08e1a86a083d86ca62822397ee5"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "agreement-history-kept"
+fingerprint = "sha256:e2cd72b6dc0285a16f707497e1d52012b5ad64379caf7f22f3e3768319ab205a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:20+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "check-passes-only-when-agreed"
+fingerprint = "sha256:d804f8999d1c1862f75486cc1317fae5cab3d716bc750fa82124991714c44512"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:48+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "revoke-own-agreement-only"
+fingerprint = "sha256:72d9f738ac55a0d41368e1a68770d0d5fca564cb54198728e627ae50be6b3b4c"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:50+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "annotation-adapter-contract"
+fingerprint = "sha256:cd527da99293f9a73611352d80d862e237f25f9568b3314f9edd28650ea6bd39"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:52+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "annotations-link-evidence"
+fingerprint = "sha256:7d4e9c11841303e1206b7f3b0cf272ca9427898b7ecfefcfae0c6469d5e78043"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:54+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "check-passes-only-with-evidence"
+fingerprint = "sha256:fe0715dd03922b58353c62fa5ce2930ceb2e8fe92f9671122feb1fdf10057a18"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:02:59+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "check-runs-in-ci"
+fingerprint = "sha256:1daee4f6ad977cf16dee32b3de4d90c3a2c8225e921cd0f4e088f474c5e47bc2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "changes-traceable-to-story"
+fingerprint = "sha256:171b0c0399ddfa68b862ffa2ca4a96a907c07c0d3852ff4099b2c197aa743957"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:05+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "core-specs-need-model-check"
+fingerprint = "sha256:f8ea87832ed7022050a88383ba28f41f9b2c6c10cda22fe7d0507bbd9909684c"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "flags-block-check"
+fingerprint = "sha256:01bfe21a1fb690cac175b9c765f8ef8257cd82fab9c5086d7893d701d10ceea0"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:11+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "mistakes-reported-with-fix"
+fingerprint = "sha256:62925f73d26e42fc6d13331bbb112da7bfc1980de9b26c3bfefe85c2e2f3de94"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:14+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "owner-reads-story-with-review"
+fingerprint = "sha256:3632767dde382a689b4e84f7b37d9e94e771d9ad6b28d5511458217f31d9543f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:16+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "screen-matches-check"
+fingerprint = "sha256:27b9de3fa9674c824339c466cf57108e592b7bd5933620ca717f0b2d2b583803"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:03:19+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "start-with-init"
+fingerprint = "sha256:7b68112abd91464e86bbb4a9fa149e4a44b4c045df6bf2fcaa11229aedd6b318"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "agreement-bound-to-seen-content"
+fingerprint = "sha256:6974ecf5f5a47c3bdc1a2a5c26ed003ce520ca1c38c87dc781424102809efe40"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:07+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "agreement-keeps-files-safe"
+fingerprint = "sha256:18e20951e4c5b801d85a4d2acdcc4b1e7559e1d38c62ccc73be6b3d34c7a24d0"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:11+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "flags-visible-before-open"
+fingerprint = "sha256:e8a1eec599e127461f4766200caa33233065cfb80a5a15760bf77eb000cecf3a"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "item-detail-in-one-place"
+fingerprint = "sha256:72cf903c77baa0a4109a8967a2c54a7083b3d52bc705a44b9cb5bd2e958794c4"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:17+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "owner-reviews-every-change"
+fingerprint = "sha256:ad6fce89b1c9a8fa2d9d3280e1c4a987b7013b76543544344dcb02c5d3044e7c"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:21+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "owner-understands-each-change"
+fingerprint = "sha256:deb683ffdb77bcee0f8a73eb733f48adf887142dfbf69a3b9ccc462d13a99189"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:20+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "server-operated-only-from-own-screen"
+fingerprint = "sha256:16add13eb0da12ee24a29e5c9726498dea8125a6e33d72edc5122a58ad1b3653"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:22+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "token-sent-only-to-its-host"
+fingerprint = "sha256:12b166fa1f7395d1c7c1bbe0bbb0cfc31537a18256599c1d04f04377093d99bf"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "story-adapter-contract"
+fingerprint = "sha256:4dedf388c1624f9e765a8238950948ea3d2092573a9f9e3d24fa55dfd0660d71"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:11:28+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:c33014a56cd3112dc075a9eeed0d440dd394301ef2c5fce179964394d5f9db54"
+fingerprint = "sha256:c33014a56cd3112dc075a9eeed0d440dd394301ef2c5fce179964394d5f9db54"
+path = "cmd/vanda/testdata/expect/init_writes_files.exp"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T09:12:24+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:8ca09d8e0f1c76f399794623c8ee30327aaa2d0783992069b1679b91857c874e"
+fingerprint = "sha256:8ca09d8e0f1c76f399794623c8ee30327aaa2d0783992069b1679b91857c874e"
+path = "cmd/vanda/testdata/scenario/agreement.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:51:59+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:7e3e7d3ce715f87ac81dff311f15023a78dee5d3e5b1299be9e12ea01f46f79c"
+fingerprint = "sha256:7e3e7d3ce715f87ac81dff311f15023a78dee5d3e5b1299be9e12ea01f46f79c"
+path = "cmd/vanda/testdata/scenario/agreement_files.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:4d9313889217baf9c5149e90c81f8d7a4d24575637d308b2c9030850029fed6e"
+fingerprint = "sha256:4d9313889217baf9c5149e90c81f8d7a4d24575637d308b2c9030850029fed6e"
+path = "cmd/vanda/testdata/scenario/agreement_story.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:04+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:9105f0caccd75153037fd19daca95c7c81fdca6a423ba1dfeb19d69c68acc7c3"
+fingerprint = "sha256:9105f0caccd75153037fd19daca95c7c81fdca6a423ba1dfeb19d69c68acc7c3"
+path = "cmd/vanda/testdata/scenario/agreement_story_range.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:06+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:20dddcbb532770383a297ba02ad8615c9de1c37c765e3038114d6a72b37bee1c"
+fingerprint = "sha256:20dddcbb532770383a297ba02ad8615c9de1c37c765e3038114d6a72b37bee1c"
+path = "cmd/vanda/testdata/scenario/agreement_targets.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:08+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:2959f806b3f6dfdfad1896c499965013a7da8c7f7759215dbe80ee5b38e318e3"
+fingerprint = "sha256:2959f806b3f6dfdfad1896c499965013a7da8c7f7759215dbe80ee5b38e318e3"
+path = "cmd/vanda/testdata/scenario/agreement_utf8.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:10+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:d98b4da076a0a2a161b16773dc1f28f4192106df7a73eaf0012f24546a3dc191"
+fingerprint = "sha256:d98b4da076a0a2a161b16773dc1f28f4192106df7a73eaf0012f24546a3dc191"
+path = "cmd/vanda/testdata/scenario/annotation_external.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:12+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:f95b0ec2fe2261268a6c41eac32fcaf13ba993bfa6734ed3e1856466c457ea6b"
+fingerprint = "sha256:f95b0ec2fe2261268a6c41eac32fcaf13ba993bfa6734ed3e1856466c457ea6b"
+path = "cmd/vanda/testdata/scenario/annotation_links.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:c175140b30dc1d5062bd9140807700a94a9601580ba4fb175a4e78eea8caf033"
+fingerprint = "sha256:c175140b30dc1d5062bd9140807700a94a9601580ba4fb175a4e78eea8caf033"
+path = "cmd/vanda/testdata/scenario/annotation_overlap.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:15+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:a946ce4dfa680cfcee6c6763bbd804b5ba125d83207f1d20fbf56f4b1380fd23"
+fingerprint = "sha256:a946ce4dfa680cfcee6c6763bbd804b5ba125d83207f1d20fbf56f4b1380fd23"
+path = "cmd/vanda/testdata/scenario/annotation_place.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:17+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:6d6e318455ed9260df1e0b981f1d072e3ff67f1633435a318e058e5209277521"
+fingerprint = "sha256:6d6e318455ed9260df1e0b981f1d072e3ff67f1633435a318e058e5209277521"
+path = "cmd/vanda/testdata/scenario/annotation_read.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:20+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:302d39b5365bca2323c7e0e949e77e7f06b21e48f4e75033509b5b4363141516"
+fingerprint = "sha256:302d39b5365bca2323c7e0e949e77e7f06b21e48f4e75033509b5b4363141516"
+path = "cmd/vanda/testdata/scenario/annotation_ts.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:20+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:caca05a8fee47013dc50a590556e58546ce0b605987d3ceb5fe6836753192a6b"
+fingerprint = "sha256:caca05a8fee47013dc50a590556e58546ce0b605987d3ceb5fe6836753192a6b"
+path = "cmd/vanda/testdata/scenario/check_args.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:22+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:ba173c80c1d56b2b9b12545796069e803e1f86b7a7042f1a774dcc9b3faf0355"
+fingerprint = "sha256:ba173c80c1d56b2b9b12545796069e803e1f86b7a7042f1a774dcc9b3faf0355"
+path = "cmd/vanda/testdata/scenario/check_committed_only.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:23+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:49a8616270e39067f00f31080d630db26118bed7fc0651364c54ad9b3c4f2329"
+fingerprint = "sha256:49a8616270e39067f00f31080d630db26118bed7fc0651364c54ad9b3c4f2329"
+path = "cmd/vanda/testdata/scenario/check_errors_before_run.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:25+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:a0878a8724d1e1dc779dec5d6a1cdb4433c9d8f85cd7ac5f820aebca5394aa94"
+fingerprint = "sha256:a0878a8724d1e1dc779dec5d6a1cdb4433c9d8f85cd7ac5f820aebca5394aa94"
+path = "cmd/vanda/testdata/scenario/check_order.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:26+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:a645e6a4059e3aca9c1dc5d0abebb8bf023c53d10570765d55e0ac2e978d4353"
+fingerprint = "sha256:a645e6a4059e3aca9c1dc5d0abebb8bf023c53d10570765d55e0ac2e978d4353"
+path = "cmd/vanda/testdata/scenario/config_files_default.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:28+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:697a430157571e5c128841ef18a77fd673a494e1d730c8cd3fdbcebc8d3978ee"
+fingerprint = "sha256:697a430157571e5c128841ef18a77fd673a494e1d730c8cd3fdbcebc8d3978ee"
+path = "cmd/vanda/testdata/scenario/config_files_pattern.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:30+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:d76bbf33133666bb64b2ff8e35a53dbeea16e52023ec488f2e74c461f2988952"
+fingerprint = "sha256:d76bbf33133666bb64b2ff8e35a53dbeea16e52023ec488f2e74c461f2988952"
+path = "cmd/vanda/testdata/scenario/config_missing.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:33+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:d3f64279f2b16e8ab6ab39a1897853180babaf359800dcdfe02470fc0521a536"
+fingerprint = "sha256:d3f64279f2b16e8ab6ab39a1897853180babaf359800dcdfe02470fc0521a536"
+path = "cmd/vanda/testdata/scenario/config_repo_root.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:411b7a6ca632ab7e194a3a54a99a7b3872d06f394a8d8b05e45576175d2554a1"
+fingerprint = "sha256:411b7a6ca632ab7e194a3a54a99a7b3872d06f394a8d8b05e45576175d2554a1"
+path = "cmd/vanda/testdata/scenario/config_story_args.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:36+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:da4a450739ec483b2d9723c71b4f0df70695c9acbd208c2d8de77a9d1a82b75a"
+fingerprint = "sha256:da4a450739ec483b2d9723c71b4f0df70695c9acbd208c2d8de77a9d1a82b75a"
+path = "cmd/vanda/testdata/scenario/config_version.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:38+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "cmd/vanda/testdata/scenario/doctor_user_adapter.txtar"
+deleted = true
+path = "cmd/vanda/testdata/scenario/doctor_user_adapter.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:40+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:ee4af4cf4c9d16661c055455bf2c699cbbdb4d0d91bed50401c536faf754d513"
+fingerprint = "sha256:ee4af4cf4c9d16661c055455bf2c699cbbdb4d0d91bed50401c536faf754d513"
+path = "cmd/vanda/testdata/scenario/evidence_present.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:42+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:2a421ce72480ea96fccdec7709be8cea229fcd81f19f6c36ba90062ba4498ae4"
+fingerprint = "sha256:2a421ce72480ea96fccdec7709be8cea229fcd81f19f6c36ba90062ba4498ae4"
+path = "cmd/vanda/testdata/scenario/shape_formal.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:44+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:6a97131755b49cdc323470982a5f12aefe0b82a1edcde99fddd8bb5d0645247d"
+fingerprint = "sha256:6a97131755b49cdc323470982a5f12aefe0b82a1edcde99fddd8bb5d0645247d"
+path = "cmd/vanda/testdata/scenario/shape_formal_specs.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:46+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:ebe627d81635c48a5215ec6e0c6364c99b90325712d151a2c6034619783828e4"
+fingerprint = "sha256:ebe627d81635c48a5215ec6e0c6364c99b90325712d151a2c6034619783828e4"
+path = "cmd/vanda/testdata/scenario/shape_id.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:48+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:9843a219ad6d635ab38b52f5e041cd413b38819bc13fee2c01d8454245e93210"
+fingerprint = "sha256:9843a219ad6d635ab38b52f5e041cd413b38819bc13fee2c01d8454245e93210"
+path = "cmd/vanda/testdata/scenario/shape_layers.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:49+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:7ff29c31080464328042720ef64fbcd79f9ee8769ddb2c9d0270f7394c8389a4"
+fingerprint = "sha256:7ff29c31080464328042720ef64fbcd79f9ee8769ddb2c9d0270f7394c8389a4"
+path = "cmd/vanda/testdata/scenario/shape_parse.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:51+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:752712d9cbd72886f2143b4ab81be824f44511fea0ae1cdfe87cb899279579eb"
+fingerprint = "sha256:752712d9cbd72886f2143b4ab81be824f44511fea0ae1cdfe87cb899279579eb"
+path = "cmd/vanda/testdata/scenario/shape_part_of.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:49+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:1b18a6d8e06269714ad5fb0f17c8d29651af542f5e90ff07dd0605ed77db889b"
+fingerprint = "sha256:1b18a6d8e06269714ad5fb0f17c8d29651af542f5e90ff07dd0605ed77db889b"
+path = "cmd/vanda/testdata/scenario/shape_required.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:52+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:43a9e8512f1f30f3b521ced77432ba384f9e4b85d4a35954e73e348e51e8fd2f"
+fingerprint = "sha256:43a9e8512f1f30f3b521ced77432ba384f9e4b85d4a35954e73e348e51e8fd2f"
+path = "cmd/vanda/testdata/scenario/shape_values.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:56+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:be76798e002fefe6dccda5300a207144f089ac609f983bbe8b4910d18855329a"
+fingerprint = "sha256:be76798e002fefe6dccda5300a207144f089ac609f983bbe8b4910d18855329a"
+path = "cmd/vanda/testdata/scenario/story_origin.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:52:58+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:c7a1d555b4a02c322539e022c82903307f064b2b09d2afc05d114ce84257835c"
+fingerprint = "sha256:c7a1d555b4a02c322539e022c82903307f064b2b09d2afc05d114ce84257835c"
+path = "cmd/vanda/testdata/scenario/unread_files.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:53:00+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:8875b3a0161e8b77bb04a304cfa16c49284de092b260222c3a9f6516ce6e3f95"
+fingerprint = "sha256:8875b3a0161e8b77bb04a304cfa16c49284de092b260222c3a9f6516ce6e3f95"
+path = "spec/Agreement.tla"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:53:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:2d4f30ed3d25487826b68aca01f7c0199aa631dbf4823f90f9b8166ffe2a34fb"
+fingerprint = "sha256:2d4f30ed3d25487826b68aca01f7c0199aa631dbf4823f90f9b8166ffe2a34fb"
+path = "spec/AgreementTrace.tla"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:53:04+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:e58da3ef041af5ef4ab7ee7994afced4160cb2095ea481fb9f76f265af6d3aaa"
+fingerprint = "sha256:e58da3ef041af5ef4ab7ee7994afced4160cb2095ea481fb9f76f265af6d3aaa"
+path = "spec/AgreementVacuity.tla"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:53:07+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:b29456d2796e11772ebc04c771c73dda41d619d0e3f47df0fd51a32c009445a6"
+fingerprint = "sha256:b29456d2796e11772ebc04c771c73dda41d619d0e3f47df0fd51a32c009445a6"
+path = "web/e2e/review.spec.ts"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T10:53:09+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "list-story-changes"
+fingerprint = "sha256:957f40b2f384399868a4648d43fc842dc2f903538064069ef5c91e3e71e235f2"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T12:19:43+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "owner-reviews-every-change"
+fingerprint = "sha256:fab1f3ad2e81a69ddc5d47439f2bd69d9c5f177984f0e49e99b515bf1ff252b5"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T12:21:13+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:6d0457a367706431a3ab0dbb75ffc105dd3ac8461b10bd2522d16c087178bdd6"
+fingerprint = "sha256:6d0457a367706431a3ab0dbb75ffc105dd3ac8461b10bd2522d16c087178bdd6"
+path = "cmd/vanda/testdata/scenario/init_not_terminal.txtar"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T12:21:51+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:af756cdab188d57930db9721d09677dfa4f00aef7dd5ad1bb127c4c46b29f350"
+fingerprint = "sha256:af756cdab188d57930db9721d09677dfa4f00aef7dd5ad1bb127c4c46b29f350"
+path = "web/e2e/review.spec.ts"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T12:22:02+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:9f527ba858c0d8db317efea741b34159bf7a10373759fad483aae6b1886abeb7"
+fingerprint = "sha256:9f527ba858c0d8db317efea741b34159bf7a10373759fad483aae6b1886abeb7"
+path = "web/e2e/review.spec.ts"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T13:25:38+09:00
+story = "#4"
+
+[[agreement]]
+kind = "feature"
+key = "list-story-changes"
+fingerprint = "sha256:76c52a438b0e38b1dda4867f556de38a7f872a6d04487c72cb87b889ae23e223"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T15:28:35+09:00
+story = "#4"
+
+[[agreement]]
+kind = "spec"
+key = "owner-reviews-every-change"
+fingerprint = "sha256:e8a2ac872e2d545803bc42993aa57f40d3d14f026f77ab5765b0340f6462ec4f"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T15:28:44+09:00
+story = "#4"
+
+[[agreement]]
+kind = "file"
+key = "sha256:1f6f0711a91c3a2767f2a1e09d3e607e716d8e2d4e90a685fe7cace844a69782"
+fingerprint = "sha256:1f6f0711a91c3a2767f2a1e09d3e607e716d8e2d4e90a685fe7cace844a69782"
+path = "web/e2e/review.spec.ts"
+user = { name = "TadahiroYamamura", email = "mt.village12@gmail.com" }
+agreed_at = 2026-11-26T15:28:48+09:00
+story = "#4"

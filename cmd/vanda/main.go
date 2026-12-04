@@ -12,8 +12,6 @@ import (
 	"github.com/TadahiroYamamura/vanda/internal/config"
 	"github.com/TadahiroYamamura/vanda/internal/diag"
 	"github.com/TadahiroYamamura/vanda/internal/repo"
-	"github.com/TadahiroYamamura/vanda/internal/story"
-	"github.com/TadahiroYamamura/vanda/internal/version"
 )
 
 func main() {
@@ -42,38 +40,38 @@ func newRootCommand() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newVersionCommand(), newDoctorCommand(), newCheckCommand(), newServeCommand(), newInitCommand())
+	root.AddCommand(newCheckCommand(), newServeCommand(), newInitCommand())
 	return root
 }
 
-// errFailed は、審査が失敗したことを表す。中身はすでに出しているので、もう出さない。
-var errFailed = errors.New("審査が失敗しました")
+// errFailed は、チェックが失敗したことを表す。中身はすでに出しているので、もう出さない。
+var errFailed = errors.New("チェックが失敗しました")
 
 func newCheckCommand() *cobra.Command {
 	var base, story string
 	cmd := &cobra.Command{
-		Use:   "check <審査の設定のファイル>",
-		Short: "審査を行います",
+		Use:   "check <チェックの設定のファイル>",
+		Short: "チェックします",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
-				return errors.New("審査の設定のファイルがありません。審査の設定のファイルを 1 つ渡してください（例: vanda check .vanda/checks/push.toml。既定の審査はありません）。")
+				return errors.New("チェックの設定のファイルがありません。チェックの設定のファイルを 1 つ渡してください（例: vanda check .vanda/checks/push.toml。既定のチェックはありません）。")
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, cfg, err := loadConfig()
+			root, tree, cfg, err := loadCommittedConfig()
 			if err != nil {
 				return err
 			}
 			src, err := os.ReadFile(args[0])
 			if err != nil {
-				return errors.New(args[0] + ": 審査の設定のファイルを読めません（" + err.Error() + "）。今のディレクトリからの場所を確かめてください。")
+				return errors.New(args[0] + ": チェックの設定のファイルを読めません（" + err.Error() + "）。今のディレクトリからの場所を確かめてください。")
 			}
 			specs, errs := check.LoadSpecs(args[0], src)
 			if errs != nil {
 				return errs
 			}
-			pass, err := check.Run(check.Options{Root: root, Cfg: cfg, Specs: specs, Base: base, Story: story, Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr()})
+			pass, err := check.Run(check.Options{Root: root, Tree: tree, Cfg: cfg, Specs: specs, Base: base, Story: story, Out: cmd.OutOrStdout(), Err: cmd.ErrOrStderr()})
 			if err != nil {
 				return err
 			}
@@ -83,60 +81,36 @@ func newCheckCommand() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&base, "base", "", `ベースブランチ（scope = "story" の審査があるときに必要です）`)
-	cmd.Flags().StringVar(&story, "story", "", "ストーリーの ID（コミットのメッセージから決まらないときに渡します）")
+	cmd.Flags().StringVar(&base, "base", "", `ベースブランチ（scope = "story" のチェックがあるときに必要です）`)
+	cmd.Flags().StringVar(&story, "story", "", "ストーリーの ID（コミットの Story: のトレーラーから決まらないときに渡します）")
 	return cmd
 }
 
-// version は、.vanda/ がなくても、版が合わなくても動く（版が合わないときに、どの版かを確かめるため）。
-func newVersionCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "version",
-		Short: "版を表示します",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			fmt.Fprintln(cmd.OutOrStdout(), version.Current)
-			return nil
-		},
+// loadCommittedConfig は、git のリポジトリのルートを探し、HEAD のコミットの設定を読んでバージョンを確かめる（チェックと画面は、コミットした中身だけを読むため）。
+func loadCommittedConfig() (string, *repo.Tree, *config.Config, error) {
+	root, err := findRoot()
+	if err != nil {
+		return "", nil, nil, err
 	}
+	tree, err := repo.HeadTree(root)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	cfg, errs := config.LoadCommitted(root, tree)
+	if errs != nil {
+		return "", nil, nil, diag.Errors(errs)
+	}
+	return root, tree, cfg, nil
 }
 
-func newDoctorCommand() *cobra.Command {
-	return &cobra.Command{
-		Use:   "doctor",
-		Short: "設定と版を確かめます",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			root, cfg, err := loadConfig()
-			if err != nil {
-				return err
-			}
-			conn, err := story.Check(root, cfg)
-			if err != nil {
-				return err
-			}
-			if conn != "" {
-				conn = "。" + conn
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "設定を確かめました: %s（リポジトリ %s、版 %s）%s\n", config.File, root, cfg.Version, conn)
-			return nil
-		},
-	}
-}
-
-// loadConfig は、git のリポジトリの根を探し、設定を読んで版を確かめる。
-func loadConfig() (string, *config.Config, error) {
+func findRoot() (string, error) {
 	wd, err := os.Getwd()
 	if err != nil {
-		return "", nil, errors.New("今のディレクトリが分かりません（" + err.Error() + "）。")
+		return "", errors.New("今のディレクトリが分かりません（" + err.Error() + "）。")
 	}
 	root, rerr := repo.Root(wd)
 	if rerr != nil {
-		return "", nil, rerr
+		return "", rerr
 	}
-	cfg, errs := config.Load(root)
-	if errs != nil {
-		return "", nil, diag.Errors(errs)
-	}
-	return root, cfg, nil
+	return root, nil
 }

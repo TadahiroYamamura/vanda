@@ -3,7 +3,7 @@ package tomlpos
 import "testing"
 
 func TestLines(t *testing.T) {
-	src := `version = "0.1.0"  # 版
+	src := `version = "0.1.0"  # バージョン
 
 [[term]]
 id = "task"
@@ -20,14 +20,14 @@ layers = [
 ]
 statement = "s"
 [[claim.evidence]]
-stage = "test"
+stage = "implementation"
 
 [[claim.evidence]]
 type = "unit-test"
 
 [[claim]]
 id = "b"
-evidence = [{ stage = "test" }]
+evidence = [{ stage = "implementation" }]
 
 [story]
 id_pattern = "#[0-9]+"

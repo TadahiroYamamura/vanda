@@ -55,6 +55,7 @@ description = "判定と状態の変化"
 [[annotation]]
 paths = ["e2e/*.txtar"]
 adapter = "txtar"
+types = ["scenario-test"]
 `
 
 const diffPromisesBase = `[[term]]
@@ -66,23 +67,28 @@ definition = "前の定義"
 id = "f"
 name = "機能"
 definition = "同じ定義"
+refines = ["p"]
 core = true
 formal = false
 formal_waiver = "まだ形式手法を使わない"
 
-[[claim]]
+[[spec]]
 id = "c"
-subjects = ["t"]
+refines = ["f"]
 statement = "タスクの ID は重ならない"
 rationale = "消す相手を決めるため"
 layers = ["model"]
 guesses = ["前の推測"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "前の中身"
+
+[[property]]
+id = "p"
+statement = "性質の文"
 `
 
 const diffPromisesStory = `[[term]]
@@ -94,24 +100,29 @@ definition = "後の定義"
 id = "f"
 name = "機能"
 definition = "同じ定義"
+refines = ["p"]
 core = true
 formal = false
 formal_waiver = "当面は形式手法を使わない"
 
-[[claim]]
+[[spec]]
 id = "c"
-subjects = ["t"]
+refines = ["f"]
 statement = "タスクの ID は絶対に重ならない"
 rationale = "消す相手を決めるため"
 condition = "タスクがある"
 layers = ["model"]
 guesses = ["後の推測"]
 
-[[claim.evidence]]
-stage = "test"
+[[spec.evidence]]
+stage = "implementation"
 type = "unit-test"
 layers = ["model"]
 detail = "後の中身"
+
+[[property]]
+id = "p"
+statement = "性質の文"
 `
 
 func setupDiff(t *testing.T) reviewResponse {
@@ -131,8 +142,7 @@ func setupDiff(t *testing.T) reviewResponse {
 	}
 	writeFile(t, root, "e2e/r.txtar", "名前だけ変える\n")
 	writeFile(t, root, "e2e/del.txtar", "消す\n")
-	g.run("add", "-A")
-	g.run("commit", "-q", "-m", "#1 はじめ")
+	g.commitAll("はじめ", "#1")
 	g.run("switch", "-q", "-c", "story-24")
 	writeFile(t, root, ".vanda/promises.toml", diffPromisesStory)
 	for _, f := range diffFiles {
@@ -141,8 +151,7 @@ func setupDiff(t *testing.T) reviewResponse {
 	g.run("mv", "e2e/r.txtar", "e2e/r2.txtar")
 	g.run("rm", "-q", "e2e/del.txtar")
 	writeFile(t, root, "e2e/new.txtar", "足す\n")
-	g.run("add", "-A")
-	g.run("commit", "-q", "-m", "#24 変える")
+	g.commitAll("変える", "#24")
 
 	s := startServe(t, bin, root, g.env)
 	var got reviewResponse
@@ -226,6 +235,7 @@ func rewritten(ops []string) []bool {
 }
 
 // RV-05
+// @vanda:evidence owner-understands-each-change
 func Testファイルの差分は変更前と変更後の行をファイルの順に1度ずつ並べ書き換えた行だけを文字の単位で比べる(t *testing.T) {
 	t.Parallel()
 	got := setupDiff(t)
@@ -306,7 +316,9 @@ func Testファイルの差分は変更前と変更後の行をファイルの�
 	}
 }
 
-func Test差分は変更前と変更後の両方があるものだけに付き名前だけを変えたファイルは全部の行が同じになる(t *testing.T) {
+// @vanda:evidence owner-reviews-every-change
+// @vanda:evidence owner-understands-each-change
+func Test差分は変更前と変更後の両方があるものだけに付き名前だけを変えたファイルは古い場所の削除と新しい場所の追加になり差分を付けない(t *testing.T) {
 	t.Parallel()
 	got := setupDiff(t)
 	for _, key := range []string{"e2e/new.txtar", "e2e/del.txtar"} {
@@ -315,18 +327,21 @@ func Test差分は変更前と変更後の両方があるものだけに付き�
 			t.Errorf("%s（追加か削除）の diff が null でない: %+v", key, e)
 		}
 	}
-	e := entryByKey(got, "e2e/r2.txtar")
-	if e == nil || e.Change != "renamed" {
-		t.Fatalf("名前の変更が一覧にない: %+v", e)
-	}
-	d := decodeDiff(t, e)
-	if d == nil || len(d.Lines) != 1 || d.Lines[0].Op != "equal" || d.Lines[0].Text != "名前だけ変える" || d.Lines[0].Parts != nil {
-		t.Errorf("名前だけを変えたファイルの diff: %s", e.Diff)
+	for key, change := range map[string]string{"e2e/r.txtar": "deleted", "e2e/r2.txtar": "added"} {
+		e := entryByKey(got, key)
+		if e == nil || e.Change != change {
+			t.Errorf("名前を変えたファイルの %s が %s として一覧にない: %+v", key, change, e)
+			continue
+		}
+		if !isNull(e.Diff) {
+			t.Errorf("名前を変えたファイルの %s（%s）の diff が null でない: %s", key, change, e.Diff)
+		}
 	}
 }
 
 // RV-05
-func Test約束と用語と機能の差分は両方に書いた文字の項目だけを文字の単位で比べる(t *testing.T) {
+// @vanda:evidence owner-understands-each-change
+func Test仕様と用語と機能の差分は両方に書いた文字の項目だけを文字の単位で比べる(t *testing.T) {
 	t.Parallel()
 	got := setupDiff(t)
 	cases := []struct {
@@ -388,7 +403,7 @@ func Test約束と用語と機能の差分は両方に書いた文字の項目�
 	}
 }
 
-// RV-05: 約束のエビデンスの予定の、エビデンスの単位の差分（diff.evidence）。
+// RV-05: 仕様のエビデンスの予定の、エビデンスの単位の差分（diff.evidence）。
 // 手で作った例: ステージとタイプの組ごとに、変わらない・詳細が変わった・レイヤーが変わった・消した・足した、と、
 // 同じ組（test・random-check）が変更前に 2 つ、変更後に 3 つあるもの（現れた順に対応し、3 つ目は足した）。
 type evidenceMark struct {
@@ -404,34 +419,35 @@ type evidenceDiff struct {
 	} `json:"evidence"`
 }
 
-const evidenceDiffTerm = "[[term]]\nid = \"t\"\nname = \"用語\"\ndefinition = \"定義\"\n\n[[claim]]\nid = \"ev\"\nsubjects = [\"t\"]\nstatement = \"エビデンスを変える\"\nlayers = [\"model\", \"db\"]\n"
+const evidenceDiffTerm = "[[term]]\nid = \"t\"\nname = \"用語\"\ndefinition = \"定義\"\n\n[[property]]\nid = \"p\"\nstatement = \"性質の文\"\n\n[[feature]]\nid = \"f\"\nname = \"機能\"\ndefinition = \"定義\"\nrefines = [\"p\"]\n\n[[spec]]\nid = \"ev\"\nrefines = [\"f\"]\nstatement = \"エビデンスを変える\"\nlayers = [\"model\", \"db\"]\n"
 
 func evidenceTOML(stage, typ string, layers []string, detail string) string {
-	s := fmt.Sprintf("\n[[claim.evidence]]\nstage = %q\ntype = %q\nlayers = [\"%s\"]\n", stage, typ, strings.Join(layers, "\", \""))
+	s := fmt.Sprintf("\n[[spec.evidence]]\nstage = %q\ntype = %q\nlayers = [\"%s\"]\n", stage, typ, strings.Join(layers, "\", \""))
 	if detail != "" {
 		s += fmt.Sprintf("detail = %q\n", detail)
 	}
 	return s
 }
 
-func Test約束のエビデンスの予定の差分はステージとタイプで対応づけ足した消した変わった変わらないを示し同じ組は現れた順に対応させる(t *testing.T) {
+// @vanda:evidence owner-understands-each-change
+func Test仕様のエビデンスの予定の差分はステージとタイプで対応づけ足した消した変わった変わらないを示し同じ組は現れた順に対応させる(t *testing.T) {
 	t.Parallel()
 	model, both := []string{"model"}, []string{"model", "db"}
 	before := evidenceDiffTerm +
-		evidenceTOML("test", "scenario-test", model, "同じ") +
+		evidenceTOML("implementation", "scenario-test", model, "同じ") +
 		evidenceTOML("plan", "model-check", model, "前の詳細") +
-		evidenceTOML("test", "unit-test", model, "") +
+		evidenceTOML("implementation", "unit-test", model, "") +
 		evidenceTOML("release", "human-review", model, "") +
-		evidenceTOML("test", "random-check", model, "一つ目") +
-		evidenceTOML("test", "random-check", model, "二つ目")
+		evidenceTOML("implementation", "random-check", model, "一つ目") +
+		evidenceTOML("implementation", "random-check", model, "二つ目")
 	after := evidenceDiffTerm +
-		evidenceTOML("test", "scenario-test", model, "同じ") +
+		evidenceTOML("implementation", "scenario-test", model, "同じ") +
 		evidenceTOML("plan", "model-check", model, "後の詳細") +
-		evidenceTOML("test", "unit-test", both, "") +
-		evidenceTOML("operation", "monitoring", model, "") +
-		evidenceTOML("test", "random-check", model, "一つ目") +
-		evidenceTOML("test", "random-check", model, "二つ目を変える") +
-		evidenceTOML("test", "random-check", model, "三つ目")
+		evidenceTOML("implementation", "unit-test", both, "") +
+		evidenceTOML("operation", "sensor", model, "") +
+		evidenceTOML("implementation", "random-check", model, "一つ目") +
+		evidenceTOML("implementation", "random-check", model, "二つ目を変える") +
+		evidenceTOML("implementation", "random-check", model, "三つ目")
 	// [変更前の値, 変更後の値]。modified のときだけ確かめる
 	type side struct{ layers, detail [2]string }
 	wantBefore := []string{"equal", "modified", "modified", "removed", "equal", "modified"}
@@ -453,12 +469,10 @@ func Test約束のエビデンスの予定の差分はステージとタイプ�
 	g.run("init", "-q", "-b", "main")
 	writeFile(t, root, ".vanda/config.toml", fmt.Sprintf(diffConfig, version)+"\n[[layer]]\nid = \"db\"\nname = \"DB\"\ndescription = \"保存\"\n")
 	writeFile(t, root, ".vanda/promises.toml", before)
-	g.run("add", "-A")
-	g.run("commit", "-q", "-m", "#1 はじめ")
+	g.commitAll("はじめ", "#1")
 	g.run("switch", "-q", "-c", "story-24")
 	writeFile(t, root, ".vanda/promises.toml", after)
-	g.run("add", "-A")
-	g.run("commit", "-q", "-m", "#24 エビデンスを変える")
+	g.commitAll("エビデンスを変える", "#24")
 	s := startServe(t, bin, root, g.env)
 	var got reviewResponse
 	if code, msg := s.get("/api/review?view=branch&base=main", &got); code != 200 {
@@ -466,7 +480,7 @@ func Test約束のエビデンスの予定の差分はステージとタイプ�
 	}
 	e := entryByKey(got, "ev")
 	if e == nil || isNull(e.Diff) {
-		t.Fatalf("約束 ev の diff がない: %+v", e)
+		t.Fatalf("仕様 ev の diff がない: %+v", e)
 	}
 	var d evidenceDiff
 	if err := json.Unmarshal(e.Diff, &d); err != nil {
@@ -483,10 +497,10 @@ func Test約束のエビデンスの予定の差分はステージとタイプ�
 		return out
 	}
 	if !reflect.DeepEqual(ops(d.Evidence.Before), wantBefore) {
-		t.Errorf("変更前の印: %v（思ったもの %v）", ops(d.Evidence.Before), wantBefore)
+		t.Errorf("変更前のマーク: %v（思ったもの %v）", ops(d.Evidence.Before), wantBefore)
 	}
 	if !reflect.DeepEqual(ops(d.Evidence.After), wantAfter) {
-		t.Errorf("変更後の印: %v（思ったもの %v）", ops(d.Evidence.After), wantAfter)
+		t.Errorf("変更後のマーク: %v（思ったもの %v）", ops(d.Evidence.After), wantAfter)
 	}
 	check := func(where string, m evidenceMark, sd side) {
 		for _, f := range []struct {

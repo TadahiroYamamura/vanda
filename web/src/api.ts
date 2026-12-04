@@ -1,8 +1,10 @@
 // API の形は docs/formats.md の「GUI の API」。画面は API の結果を見せるだけで、判定を持たない。
 
-export type Kind = "claim" | "term" | "feature" | "file";
+export type Kind = "spec" | "term" | "feature" | "property" | "truth" | "file";
+// ItemKind は、約束リストの項目の種類
+export type ItemKind = Exclude<Kind, "file">;
 export type FileType = "scenario" | "oracle" | "guardrail";
-export type Change = "added" | "modified" | "deleted" | "renamed" | "unchanged";
+export type Change = "added" | "modified" | "deleted" | "unchanged";
 export type State = "proposed" | "agreed";
 export type Flag = "ai-proposal" | "guess" | "changed-since-agreement";
 
@@ -26,45 +28,83 @@ export interface Context {
   stories: { id: string; inBranch: boolean }[];
   layers: LayerRef[];
   storyStore: string;
+  trailerErrors: { commit: string; subject: string; message: string }[];
 }
+
+// Piece は、自然言語で書く項目の文のセグメント。ref があれば参照で、text は見せる文字（用語と機能は名前、仕様・性質・前提は ID）
+export interface Piece {
+  text: string;
+  ref?: string;
+}
+
+export type Prose = Piece[];
+
+export interface RefTarget {
+  kind: ItemKind;
+  name: string | null;
+  text: string;
+  current: boolean;
+  // pieces は、text をセグメントに分けたもの。中の参照の指す先は refs にない
+  pieces: Piece[];
+  // core・formal は、機能だけに付く
+  core?: boolean;
+  formal?: boolean;
+}
+
+export type Refs = Record<string, RefTarget>;
 
 export interface EvidenceContent {
   stage: string;
   type: string;
   layers: string[];
-  detail: string | null;
+  detail: Prose | null;
 }
 
-export interface ClaimContent {
-  statement: string;
-  rationale: string | null;
-  condition: string | null;
-  subjects: string[];
+export interface SpecContent {
+  statement: Prose;
+  rationale: Prose | null;
+  condition: Prose | null;
+  refines: string[];
+  assumes: string[];
   layers: string[];
   evidence: EvidenceContent[];
   flags: string[];
-  guesses: string[];
+  guesses: Prose[];
+  modelCheckWaiver: Prose | null;
 }
 
 export interface TermContent {
   name: string;
-  definition: string;
+  definition: Prose;
   partOf: string | null;
+  assumes: string[];
 }
 
 export interface FeatureContent {
   name: string;
-  definition: string;
+  definition: Prose;
+  refines: string[];
   core: boolean | null;
   formal: boolean | null;
-  formalWaiver: string | null;
+  formalWaiver: Prose | null;
 }
 
 export interface FileContent {
   text: string;
 }
 
-export type Content = ClaimContent | TermContent | FeatureContent | FileContent;
+export interface PropertyContent {
+  statement: Prose;
+  rationale: Prose | null;
+  refines: string[];
+  assumes: string[];
+}
+
+export interface TruthContent {
+  statement: Prose;
+}
+
+export type Content = SpecContent | TermContent | FeatureContent | PropertyContent | TruthContent | FileContent;
 
 export interface CommitRef {
   commit: string;
@@ -75,6 +115,7 @@ export interface CommitRef {
 export interface DiffPart {
   op: "equal" | "delete" | "insert";
   text: string;
+  ref?: string;
 }
 
 export interface DiffLine {
@@ -100,7 +141,6 @@ export interface Entry {
   kind: Kind;
   id: string | null;
   path: string | null;
-  oldPath: string | null;
   fileType: FileType | null;
   change: Change;
   state: State | null;
@@ -112,6 +152,7 @@ export interface Entry {
   diff: Diff | null;
   detachedAgreement: { by: string[] } | null;
   revoke?: Revocation | null;
+  agree?: Agreeable | null;
   otherCommits: CommitRef[];
 }
 
@@ -119,6 +160,11 @@ export interface Revocation {
   possible: boolean;
   reason: string | null;
   others: User[];
+}
+
+export interface Agreeable {
+  possible: boolean;
+  reason: string | null;
 }
 
 export interface RevokeResult {
@@ -138,6 +184,7 @@ export interface Review {
   branchStories?: string[] | null;
   storyFrom?: string;
   storyChoice?: "fixed" | "branch" | "all";
+  refs: Refs;
 }
 
 export interface Story {
@@ -162,30 +209,93 @@ export interface EvidenceDetail extends EvidenceContent {
   present: boolean | null;
 }
 
-export interface ClaimDetail {
+// ItemRef は、refines・assumes の先の項目。今の約束リストにない ID なら kind が null。name は用語と機能だけが持つ
+export interface ItemRef {
+  kind: ItemKind | null;
   id: string;
-  statement: string;
-  rationale: string | null;
-  condition: string | null;
+  name: string | null;
+}
+
+export interface SpecDetail {
+  id: string;
+  statement: Prose;
+  rationale: Prose | null;
+  condition: Prose | null;
   layers: LayerRef[];
-  subjects: { kind: "term" | "feature" | null; id: string; name: string | null }[];
+  refines: ItemRef[];
+  assumes: ItemRef[];
   state: State;
   fingerprint: string | null;
   flags: string[];
-  guesses: string[];
+  guesses: Prose[];
   evidence: EvidenceDetail[];
+  refs: Refs;
+}
+
+export interface SpecHistory {
   origin: { commit: string; date: string; subject: string; stories: string[]; change: "added" | "modified" }[];
   agreements: { user: User; agreedAt: string; story: string; fingerprint: string; current: boolean; commit?: string | null }[];
 }
 
-export interface ClaimAt {
+export interface SpecAt {
   id: string;
   commit: string;
   date: string;
   subject: string;
   stories: string[];
-  content: ClaimContent;
+  content: SpecContent;
   layers?: LayerRef[];
+  refs: Refs;
+}
+
+export interface SpecSummary {
+  id: string;
+  statement: Prose;
+}
+
+export interface NamedRef {
+  id: string;
+  name: string | null;
+}
+
+export interface TermDetail {
+  id: string;
+  name: string;
+  definition: Prose;
+  partOf: NamedRef | null;
+  children: NamedRef[];
+  assumes: ItemRef[];
+  refs: Refs;
+}
+
+export interface FeatureDetail {
+  id: string;
+  name: string;
+  definition: Prose;
+  core: boolean;
+  formal: boolean;
+  refines: ItemRef[];
+  specs: SpecSummary[];
+  refs: Refs;
+}
+
+export interface PropertyDetail {
+  id: string;
+  statement: Prose;
+  rationale: Prose | null;
+  refines: ItemRef[];
+  assumes: ItemRef[];
+  state: State;
+  fingerprint: string | null;
+  refs: Refs;
+}
+
+export interface TruthDetail {
+  id: string;
+  statement: Prose;
+  state: State;
+  fingerprint: string | null;
+  refs: Refs;
 }
 
 export interface AgreeResult {
@@ -207,18 +317,18 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(path, init);
   } catch (e) {
-    throw new ApiError(0, `vanda のサーバーに繋がりません（${String(e)}）。`, "vanda serve が動いているかを確かめてください。");
+    throw new ApiError(0, `vanda サーバーに繋がりません（${String(e)}）。`, "vanda serve が動いているかを確かめてください。");
   }
   const text = await res.text();
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
-    throw new ApiError(res.status, `サーバーの応答が JSON ではありません（${res.status}）: ${text.slice(0, 200)}`, "vanda serve を起動し直してください。");
+    throw new ApiError(res.status, `vanda サーバーのレスポンスが JSON ではありません（${res.status}）: ${text.slice(0, 200)}`, "vanda serve を起動し直してください。");
   }
   if (!res.ok) {
     const err = (body as { error?: { message?: string; fix?: string } }).error;
-    throw new ApiError(res.status, err?.message ?? `サーバーが ${res.status} を返しました。`, err?.fix ?? "");
+    throw new ApiError(res.status, err?.message ?? `vanda サーバーが ${res.status} を返しました。`, err?.fix ?? "");
   }
   return body as T;
 }
@@ -234,8 +344,15 @@ export const api = {
   review: (view: string, base: string | null, story: string | null) =>
     call<Review>(`/api/review?${q({ view, base, story })}`),
   story: (id: string) => call<Story>(`/api/story?${q({ id })}`),
-  claim: (id: string) => call<ClaimDetail>(`/api/claims/${encodeURIComponent(id)}`),
-  claimAt: (id: string, commit: string) => call<ClaimAt>(`/api/claims/${encodeURIComponent(id)}/at/${encodeURIComponent(commit)}`),
+  spec: (id: string) => call<SpecDetail>(`/api/specs/${encodeURIComponent(id)}`),
+  specHistory: (id: string) => call<SpecHistory>(`/api/specs/${encodeURIComponent(id)}/history`),
+  specAt: (id: string, commit: string) => call<SpecAt>(`/api/specs/${encodeURIComponent(id)}/at/${encodeURIComponent(commit)}`),
+  property: (id: string) => call<PropertyDetail>(`/api/properties/${encodeURIComponent(id)}`),
+  propertyHistory: (id: string) => call<SpecHistory>(`/api/properties/${encodeURIComponent(id)}/history`),
+  truth: (id: string) => call<TruthDetail>(`/api/truths/${encodeURIComponent(id)}`),
+  truthHistory: (id: string) => call<SpecHistory>(`/api/truths/${encodeURIComponent(id)}/history`),
+  term: (id: string) => call<TermDetail>(`/api/terms/${encodeURIComponent(id)}`),
+  feature: (id: string) => call<FeatureDetail>(`/api/features/${encodeURIComponent(id)}`),
   file: (path: string) => call<{ path: string; text: string }>(`/api/file?${q({ path })}`),
   revoke: (e: Entry, story: string, base: string | null) =>
     call<RevokeResult>("/api/revoke", {
@@ -247,6 +364,7 @@ export const api = {
         path: e.kind === "file" ? e.path : null,
         fingerprint: e.fingerprint,
         story,
+        deleted: e.change === "deleted",
         base,
       }),
     }),
@@ -260,6 +378,7 @@ export const api = {
         path: e.kind === "file" ? e.path : null,
         fingerprint: e.fingerprint,
         story,
+        deleted: e.change === "deleted",
       }),
     }),
 };

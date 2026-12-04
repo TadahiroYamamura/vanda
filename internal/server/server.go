@@ -1,4 +1,4 @@
-// Package server は、vanda serve の HTTP のサーバー。API と画面のファイルを出す。
+// Package server は、vanda serve が起動する vanda サーバー。API と画面のファイルを出す。
 package server
 
 import (
@@ -14,17 +14,18 @@ import (
 	"time"
 
 	"github.com/TadahiroYamamura/vanda/internal/config"
+	"github.com/TadahiroYamamura/vanda/internal/repo"
 	"github.com/TadahiroYamamura/vanda/internal/review"
 	"github.com/TadahiroYamamura/vanda/internal/story"
 )
 
 type Server struct {
 	Root string
-	// Cfg は、起動したときに読んだ設定。要求ごとには、設定を読み直して使う（config を参照）
+	// Cfg は、起動したときに読んだ設定。リクエストごとには、設定を読み直して使う（config を参照）
 	Cfg *config.Config
 	// UI は、画面のファイル。index.html がなければ、画面を作っていないと知らせる
 	UI fs.FS
-	// mu は、合意（ファイルを書いてコミットする）のあいだに、一覧が書きかけの中身を読まないようにする
+	// mu は、承認（ファイルを書いてコミットする）のあいだに、一覧が書きかけの中身を読まないようにする
 	mu sync.RWMutex
 }
 
@@ -35,8 +36,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/review", s.read(s.review))
 	mux.HandleFunc("POST /api/agree", s.agree)
 	mux.HandleFunc("POST /api/revoke", s.revoke)
-	mux.HandleFunc("GET /api/claims/{id}", s.read(s.claim))
-	mux.HandleFunc("GET /api/claims/{id}/at/{commit}", s.read(s.claimAt))
+	mux.HandleFunc("GET /api/specs/{id}", s.read(s.spec))
+	mux.HandleFunc("GET /api/specs/{id}/history", s.read(s.specHistory))
+	mux.HandleFunc("GET /api/specs/{id}/at/{commit}", s.read(s.specAt))
+	mux.HandleFunc("GET /api/properties/{id}", s.read(s.property))
+	mux.HandleFunc("GET /api/properties/{id}/history", s.read(s.itemHistory("property")))
+	mux.HandleFunc("GET /api/truths/{id}", s.read(s.truth))
+	mux.HandleFunc("GET /api/truths/{id}/history", s.read(s.itemHistory("truth")))
+	mux.HandleFunc("GET /api/terms/{id}", s.read(s.term))
+	mux.HandleFunc("GET /api/features/{id}", s.read(s.feature))
 	mux.HandleFunc("GET /api/file", s.read(s.file))
 	mux.HandleFunc("GET /api/story", s.story)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
@@ -46,13 +54,18 @@ func (s *Server) Handler() http.Handler {
 	return localOnly(mux)
 }
 
-// config は、要求ごとに設定（.vanda/config.toml）を読み直す。起動した後にブランチを切り替えたり、設定を書き換えたりしても、
+// config は、リクエストごとに設定（.vanda/config.toml）を読み直す。起動した後にブランチを切り替えたり、設定を書き換えたりしても、
 // 画面を開き直すだけで今の設定が効くようにするため（起動したときの設定を使い続けると、たとえばレイヤーの名前が古いままになる）。
 // 読めなければ、誤りを返して false を返す
 func (s *Server) config(w http.ResponseWriter) (*config.Config, bool) {
-	cfg, errs := config.Load(s.Root)
+	tree, err := repo.HeadTree(s.Root)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error(), "git の状態を確かめてください。")
+		return nil, false
+	}
+	cfg, errs := config.LoadCommitted(s.Root, tree)
 	if errs != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("設定（%s）を読めません（%d 件。最初の 1 件: %s）。", config.File, len(errs), errs[0].Error()), "vanda doctor で誤りを確かめて、直してください。")
+		writeError(w, http.StatusInternalServerError, fmt.Sprintf("設定（%s）を読めません（%d 件。最初の 1 件: %s）。", config.File, len(errs), errs[0].Error()), "誤りを直して、コミットしてください。vanda check でも、同じ誤りがすべて出ます。")
 		return nil, false
 	}
 	return cfg, true
@@ -93,12 +106,12 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
-func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
+func (s *Server) spec(w http.ResponseWriter, r *http.Request) {
 	cfg, ok := s.config(w)
 	if !ok {
 		return
 	}
-	d, err := review.Claim(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
+	d, err := review.Spec(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
 	if err != nil {
 		writeReviewError(w, err)
 		return
@@ -106,12 +119,92 @@ func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
-func (s *Server) claimAt(w http.ResponseWriter, r *http.Request) {
+func (s *Server) specHistory(w http.ResponseWriter, r *http.Request) {
 	cfg, ok := s.config(w)
 	if !ok {
 		return
 	}
-	d, err := review.ClaimAtCommit(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"), r.PathValue("commit"))
+	d, err := review.SpecHistoryOf(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
+	if err != nil {
+		writeReviewError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) specAt(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	d, err := review.SpecAtCommit(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"), r.PathValue("commit"))
+	if err != nil {
+		writeReviewError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) property(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	d, err := review.Property(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
+	if err != nil {
+		writeReviewError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) truth(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	d, err := review.Truth(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
+	if err != nil {
+		writeReviewError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) itemHistory(kind string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		cfg, ok := s.config(w)
+		if !ok {
+			return
+		}
+		d, err := review.ItemHistoryOf(review.Options{Root: s.Root, Cfg: cfg}, kind, r.PathValue("id"))
+		if err != nil {
+			writeReviewError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, d)
+	}
+}
+
+func (s *Server) term(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	d, err := review.Term(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
+	if err != nil {
+		writeReviewError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) feature(w http.ResponseWriter, r *http.Request) {
+	cfg, ok := s.config(w)
+	if !ok {
+		return
+	}
+	d, err := review.Feature(review.Options{Root: s.Root, Cfg: cfg}, r.PathValue("id"))
 	if err != nil {
 		writeReviewError(w, err)
 		return
@@ -133,7 +226,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"path": p, "text": text})
 }
 
-// story は、置き場所を読むだけでリポジトリを変えないので、合意と並べて動かしてよい（ロックを取らない）
+// story は、ストーリーストアを読むだけでリポジトリを変えないので、承認と並べて動かしてよい（ロックを取らない）
 func (s *Server) story(w http.ResponseWriter, r *http.Request) {
 	cfg, ok := s.config(w)
 	if !ok {
@@ -170,19 +263,19 @@ func (s *Server) ui() http.Handler {
 	})
 }
 
-// localOnly は、Host が 127.0.0.1・localhost でない要求と、ほかのサイトから送られた書き込みの要求を断る。
-// 127.0.0.1 で待ち受けるだけでは、ブラウザで開いたほかのサイトの頁から、DNS の付け替えや、フォームの送信で、
-// 合意（コミットを作る）を送らせることができてしまうため。
+// localOnly は、Host が 127.0.0.1:<ポート>・localhost:<ポート> でないリクエストと、ほかのサイトから送られた書き込みのリクエストを断る。
+// 127.0.0.1 で待ち受けるだけでは、ブラウザで開いたほかのサイトのページから、DNS の付け替えや、フォームの送信で、
+// 承認（コミットを作る）を送らせることができてしまうため。
 func localOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isLocalHost(r.Host) {
-			writeError(w, http.StatusForbidden, "Host "+r.Host+" からの要求は受け付けません。", "http://127.0.0.1:<ポート>/ で開いてください。")
+		if !isLocalHost(r.Host, listeningPort(r)) {
+			writeError(w, http.StatusForbidden, "Host "+r.Host+" からのリクエストは受け付けません。", "http://127.0.0.1:<ポート>/ で開いてください。")
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			origin := r.Header.Get("Origin")
 			if origin != "" && origin != "http://"+r.Host {
-				writeError(w, http.StatusForbidden, "ほかのサイト（"+origin+"）からの書き込みの要求は受け付けません。", "vanda の画面から操作してください。")
+				writeError(w, http.StatusForbidden, "ほかのサイト（"+origin+"）からの書き込みのリクエストは受け付けません。", "vanda の画面から操作してください。")
 				return
 			}
 		}
@@ -190,12 +283,28 @@ func localOnly(next http.Handler) http.Handler {
 	})
 }
 
-func isLocalHost(hostport string) bool {
-	host, _, err := net.SplitHostPort(hostport)
-	if err != nil {
-		host = hostport
+func isLocalHost(hostport, port string) bool {
+	host, p, err := net.SplitHostPort(hostport)
+	if err != nil || port == "" || p != port {
+		return false
 	}
 	return host == "127.0.0.1" || host == "localhost"
+}
+
+// listeningPort は、リクエストを受けた接続の、待ち受けているポートを返す。分からなければ空を返す（isLocalHost は断る）。
+// Handler を作るときにポートを渡さず接続から読むのは、--port 0 では待ち受けを始めるまでポートが決まらないため。
+func listeningPort(r *http.Request) string {
+	addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		log.Printf("リクエスト %s %s を受けた接続の、待ち受けているポートが分かりません。断ります。", r.Method, r.URL.Path)
+		return ""
+	}
+	_, port, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		log.Printf("待ち受けている場所 %s からポートを読めません（%v）。断ります。", addr.String(), err)
+		return ""
+	}
+	return port
 }
 
 // apiError は、API の誤りの形。
@@ -219,7 +328,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(v); err != nil {
-		log.Printf("API の応答を書けませんでした: %v", err)
+		log.Printf("API のレスポンスを書けませんでした: %v", err)
 	}
 }
 
@@ -228,7 +337,7 @@ func (s *Server) agree(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "合意の要求の JSON を読めません（"+err.Error()+"）。", "docs/formats.md の POST /api/agree の形で送ってください。")
+		writeError(w, http.StatusBadRequest, "承認のリクエストの JSON を読めません（"+err.Error()+"）。", "docs/formats.md の POST /api/agree の形で送ってください。")
 		return
 	}
 	s.mu.Lock()
@@ -250,7 +359,7 @@ func (s *Server) revoke(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "取り消しの要求の JSON を読めません（"+err.Error()+"）。", "docs/formats.md の POST /api/revoke の形で送ってください。")
+		writeError(w, http.StatusBadRequest, "取り消しのリクエストの JSON を読めません（"+err.Error()+"）。", "docs/formats.md の POST /api/revoke の形で送ってください。")
 		return
 	}
 	s.mu.Lock()

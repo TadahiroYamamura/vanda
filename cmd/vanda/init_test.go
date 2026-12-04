@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,14 +24,14 @@ import (
 
 // CMD-11 vanda init。テストは並べて動かす。どれもテストごとの一時ディレクトリで動くので、互いに関わらない。
 // 既定の答えの読み取り（remote の形・言語）と、答えから作るファイルの中身は、組み合わせが多いので、
-// initcmd の公開の関数（Detect・Files など）を直に呼んで確かめる。擬似端末を通すのは、問いの流れ・聞き直し・
+// initcmd の公開の関数（Detect・Files など）を直に呼んで確かめる。擬似端末を通すのは、質問の流れ・聞き直し・
 // 止める場合を確かめるものだけにする（擬似端末を通すと、1 件ごとに vanda を動かして画面を待つので遅い）。
-// 問いかけは擬似端末（pty）で vanda を動かし、問いを読んで答えを書く（docs/plans/init-test.md）。
+// 質問は擬似端末（pty）で vanda を動かし、質問を読んで答えを書く（docs/plans/init-test.md）。
 // vanda init は、必ずテストごとの一時ディレクトリの git のリポジトリで動かす。
 //
-// 問いの文言は決まっていないので、問いは計画の順（ベースブランチ、ストーリーの置き場所、リポジトリか.vanda/adapters/ のアダプタ、
-// ID の書き方、言語ごとのアノテーション、作るか）にたどり、それぞれの問いに出るはずの言葉で確かめる。
-// 既定の答えは、計画のとおり、問いの中の [ ] の中から読む。
+// 質問の文言は決まっていないので、質問は計画の順（ベースブランチ、ストーリーストア、リポジトリかカスタムアダプタ、
+// ID の書き方、言語ごとのアノテーション、作るか）にたどり、それぞれの質問に出るはずの言葉で確かめる。
+// 既定の答えは、計画のとおり、質問の中の [ ] の中から読む。
 
 // ---- 一時的なリポジトリ ----
 
@@ -59,8 +57,7 @@ func newInitRepo(t *testing.T, remote string, originHEAD bool, files ...string) 
 		}
 		writeFile(t, root, f, content)
 	}
-	r.g.run("add", "-A")
-	r.g.run("commit", "-q", "-m", "はじめ")
+	r.g.commitAll("はじめ", "")
 	if remote != "" {
 		r.g.run("remote", "add", "origin", remote)
 	}
@@ -78,8 +75,8 @@ func (r *initRepo) exists(path string) bool {
 
 // ---- 擬似端末の画面 ----
 
-// vtScreen は、擬似端末に書かれた文字から、今の画面の文字を組み立てる小さな端末。huh は、問いを書くたびに
-// カーソルを上へ戻して消し（CSI A・CSI J）、描き直すので、書かれた文字を並べただけでは今の問いが読めない。
+// vtScreen は、擬似端末に書かれた文字から、今の画面の文字を組み立てる小さな端末。huh は、質問を書くたびに
+// カーソルを上へ戻して消し（CSI A・CSI J）、描き直すので、書かれた文字を並べただけでは今の質問が読めない。
 // 扱うのは、改行・復帰・後退・カーソルの移動・消去だけ。色などほかの制御は読み捨てる。行は捨てずに下へ伸ばす。
 type vtScreen struct {
 	lines              [][]rune
@@ -347,7 +344,7 @@ func (s *initSession) screen() string {
 	return s.vt.text()
 }
 
-// all は、画面に出た文字を返す（消された問いは残らないが、作った後の案内は残る）。
+// all は、画面に出た文字を返す（消された質問は残らないが、作った後の案内は残る）。
 func (s *initSession) all() string { return s.screen() }
 
 func (s *initSession) keys(k string) {
@@ -362,7 +359,7 @@ const (
 	keyUp    = "\x1b[A"
 	keyDown  = "\x1b[B"
 	keySpace = " "
-	keyClear = "\x15" // Ctrl+U。入力の欄の、カーソルより前を消す
+	keyClear = "\x15" // Ctrl+U。入力欄の、カーソルより前を消す
 	keyEOF   = "\x04" // Ctrl+D
 )
 
@@ -406,19 +403,19 @@ func (s *initSession) waitFor(what string, cond func(string) bool) string {
 }
 
 // press は、キーを 1 回だけ送り、画面が cond を満たすまで待つ（vanda init が終わったら、それも待ち終わりとみなす）。
-// 送り直さない。問いが出た後に送ったキーを vanda が読み落とすなら、それは不具合なので、隠さずに落とす。
+// 送り直さない。質問が出た後に送ったキーを vanda が読み落とすなら、それは不具合なので、隠さずに落とす。
 func (s *initSession) press(what, k string, cond func(string) bool) string {
 	s.t.Helper()
 	s.keys(k)
 	return s.waitFor(what, func(sc string) bool { return cond(sc) || s.finished() })
 }
 
-// initField は、画面の一番下の問い（行の頭が ┃ のまとまり）。
+// initField は、画面の一番下の質問（行の頭が ┃ のまとまり）。
 type initField struct {
 	title string
 	lines []string // 2 行目から。行の頭の ┃ と、続く空白 1 つを除いたもの
-	// done は、問いの下の操作の案内（enter submit など）まで描かれているか。huh は問いを上から描くので、
-	// 案内が出ていれば、その問いは描き終わっている
+	// done は、質問の下の操作の案内（enter submit など）まで描かれているか。huh は質問を上から描くので、
+	// 案内が出ていれば、その質問は描き終わっている
 	done bool
 }
 
@@ -471,7 +468,7 @@ func cursorOf(screen string) string {
 	return c
 }
 
-// errorText は、画面の一番下の問いより後に出た、理由（* で始まり。を含む行）を返す。
+// errorText は、画面の一番下の質問より後に出た、理由（* で始まり。を含む行）を返す。
 func errorText(screen string) string {
 	ls := strings.Split(screen, "\n")
 	last := -1
@@ -488,7 +485,7 @@ func errorText(screen string) string {
 	return ""
 }
 
-// fieldIs は、題に keyword を含む問いが描き終わっているか。
+// fieldIs は、題に keyword を含む質問が描き終わっているか。
 func fieldIs(keyword string) func(string) bool {
 	return func(sc string) bool {
 		f, ok := fieldOf(sc)
@@ -496,18 +493,28 @@ func fieldIs(keyword string) func(string) bool {
 	}
 }
 
-// fieldIsNot は、題が title でない問いが描き終わっているか。
+// sameField は、題 a と b が同じ質問のものか。一方がもう一方の頭に一致すれば、同じ質問とみなす。
+// 題が等しいかで比べない: 質問は、端末の幅より狭い幅で描かれてから描き直されることがあり、その間に読んだ題は
+// 後ろが切れている。等しいかで比べると、描き直しを「次の質問になった」と読み違え、待たずに次のキーを送る。
+func sameField(a, b string) bool {
+	if a == "" || b == "" {
+		return a == b
+	}
+	return strings.HasPrefix(a, b) || strings.HasPrefix(b, a)
+}
+
+// fieldIsNot は、題が title の質問とは別の質問が描き終わっているか。
 func fieldIsNot(title string) func(string) bool {
 	return func(sc string) bool {
 		f, ok := fieldOf(sc)
-		return ok && f.done && f.title != title
+		return ok && f.done && !sameField(f.title, title)
 	}
 }
 
-// waitField は、題に keyword を含む問いが、画面の一番下に描き終わるまで待つ。
+// waitField は、題に keyword を含む質問が、画面の一番下に描き終わるまで待つ。
 func (s *initSession) waitField(what, keyword string) initField {
 	s.t.Helper()
-	f, _ := fieldOf(s.waitFor(what+" の問い", fieldIs(keyword)))
+	f, _ := fieldOf(s.waitFor(what+" の質問", fieldIs(keyword)))
 	return f
 }
 
@@ -540,11 +547,11 @@ func (s *initSession) wait() int {
 	return 0
 }
 
-// ---- 問いをたどる ----
+// ---- 質問をたどる ----
 
-var storyChoices = []string{"GitHub Issues", ".vanda/adapters/ のアダプタ", "使わない"}
+var storyChoices = []string{"GitHub Issues", "カスタムアダプタ", "使わない"}
 
-var langNames = []string{"Go", "シナリオ", "TLA+", "SQL"}
+var langNames = []string{"Go", "シナリオ", "TLA+", "SQL", "TypeScript"}
 
 func langOf(line string) string {
 	for _, n := range langNames {
@@ -555,17 +562,17 @@ func langOf(line string) string {
 	return ""
 }
 
-// initPlan は、問いへの答え。空の文字列は、既定の答えのまま Enter を押すこと。
+// initPlan は、質問への答え。空の文字列は、既定の答えのまま Enter を押すこと。
 type initPlan struct {
 	base        string
 	story       string // 選択肢の名前
-	detail      string // リポジトリか、.vanda/adapters/ のアダプタの名前
-	adapterArgs string // .vanda/adapters/ のアダプタに渡す引数
+	detail      string // リポジトリか、カスタムアダプタの名前
+	adapterArgs string // カスタムアダプタに渡す引数
 	idPattern   string
-	toggle      []string          // 言語を選ぶ問いで、選びを切り替える言語
+	toggle      []string          // 言語を選ぶ質問で、選びを切り替える言語
 	patterns    map[string]string // 言語 → 読むファイルのパターン
 	confirm     string            // y・n
-	// 形に合わない答え。問い（detail・id）ごとに、正しい答えの前に順に書く
+	// 形に合わない答え。質問（detail・id・読むファイルのパターンを聞く言語の名前）ごとに、正しい答えの前に順に書く
 	invalid map[string][]string
 }
 
@@ -579,24 +586,24 @@ type initSeen struct {
 	argsDef      string
 	idDefault    string
 	langOptions  []string
-	langSelected []string // 選ぶ問いが始まったときに選ばれていた言語
+	langSelected []string // 選ぶ質問が始まったときに選ばれていた言語
 	langsAsked   []string // パターンを聞かれた言語
 	patterns     map[string]string
 }
 
-// typeAnswer は、入力の欄を a にする（入っている既定の答えを消してから書く）。
+// typeAnswer は、入力欄を a にする（入っている既定の答えを消してから書く）。
 func (s *initSession) typeAnswer(what, a string) {
 	s.t.Helper()
 	if cursorOf(s.screen()) != "" {
-		s.press(what+" の欄を消す", keyClear, func(sc string) bool { return cursorOf(sc) == "" })
+		s.press(what+" の入力欄を消す", keyClear, func(sc string) bool { return cursorOf(sc) == "" })
 	}
 	if a != "" {
 		s.press(what+" に書く", a, func(sc string) bool { return cursorOf(sc) == a })
 	}
 }
 
-// input は、入力の問いで、欄に入っている既定の答えを読み、形に合わない答えを順に書いて、そのたびに理由が出て
-// 同じ問いにとどまることを確かめ、最後に a を書く（空なら既定のまま）。
+// input は、入力の質問で、入力欄に入っている既定の答えを読み、形に合わない答えを順に書いて、そのたびに理由が出て
+// 同じ質問にとどまることを確かめ、最後に a を書く（空なら既定のまま）。
 func (s *initSession) input(what, keyword string, invalid []string, a string) string {
 	s.t.Helper()
 	f := s.waitField(what, keyword)
@@ -606,8 +613,8 @@ func (s *initSession) input(what, keyword string, invalid []string, a string) st
 		sc := s.press(what+" で形に合わない答えを送る", keyEnter, func(sc string) bool {
 			return errorText(sc) != "" || fieldIsNot(f.title)(sc)
 		})
-		if again, ok := fieldOf(sc); !ok || again.title != f.title {
-			s.t.Errorf("%s に形に合わない答え %q を書いても、同じ問いにとどまらない\n%s", what, bad, sc)
+		if again, ok := fieldOf(sc); !ok || !sameField(again.title, f.title) {
+			s.t.Errorf("%s に形に合わない答え %q を書いても、同じ質問にとどまらない\n%s", what, bad, sc)
 		} else if errorText(sc) == "" {
 			s.t.Errorf("%s に形に合わない答え %q を書いても、理由が出ない\n%s", what, bad, sc)
 		}
@@ -619,8 +626,8 @@ func (s *initSession) input(what, keyword string, invalid []string, a string) st
 	return def
 }
 
-// selectOne は、1 つ選ぶ問いで、カーソルのある選択肢（既定）と選択肢を読み、want を選ぶ（空なら既定のまま）。
-// 1 つ選ぶ問いは、一番下で下へ動かすと一番上へ戻るので、今のカーソルから下へ動かして want を探す。
+// selectOne は、1 つ選ぶ質問で、カーソルのある選択肢（既定）と選択肢を読み、want を選ぶ（空なら既定のまま）。
+// 1 つ選ぶ質問は、一番下で下へ動かすと一番上へ戻るので、今のカーソルから下へ動かして want を探す。
 func (s *initSession) selectOne(what, keyword string, options []string, want string) (string, []string) {
 	s.t.Helper()
 	f := s.waitField(what, keyword)
@@ -646,9 +653,9 @@ func (s *initSession) selectOne(what, keyword string, options []string, want str
 	return def, shown
 }
 
-// multiSelect は、複数選ぶ問いで、カーソルを一番上（Go）へ動かしてから一番下（SQL）まで動かして、選択肢と
-// 選ばれているか（✓）を読み、toggle にある言語の選びをスペースで切り替える。問いの題も返す。複数選ぶ問いは、
-// 1 つ選ぶ問いと違い端で止まり、カーソルは、はじめに選ばれていた言語から始まる。
+// multiSelect は、複数選ぶ質問で、カーソルを一番上（Go）へ動かしてから一番下（SQL）まで動かして、選択肢と
+// 選ばれているか（✓）を読み、toggle にある言語の選びをスペースで切り替える。質問の題も返す。複数選ぶ質問は、
+// 1 つ選ぶ質問と違い端で止まり、カーソルは、はじめに選ばれていた言語から始まる。
 func (s *initSession) multiSelect(what, keyword string, toggle []string) (title string, options, selected []string) {
 	s.t.Helper()
 	title = s.waitField(what, keyword).title
@@ -683,12 +690,12 @@ func (s *initSession) multiSelect(what, keyword string, toggle []string) (title 
 	return title, options, selected
 }
 
-// run は、計画の順に問いをたどり、plan の答えを書く。作るかの問いに答えたところで返す。
+// run は、計画の順に質問をたどり、plan の答えを書く。作るかの質問に答えたところで返す。
 func (s *initSession) run(plan initPlan) initSeen {
 	s.t.Helper()
 	seen := initSeen{patterns: map[string]string{}}
 	seen.baseDefault = s.input("ベースブランチ", "ベースブランチ", nil, plan.base)
-	def, shown := s.selectOne("ストーリーの置き場所", "ストーリーの置き場所", storyChoices, plan.story)
+	def, shown := s.selectOne("ストーリーストア", "ストーリーストア", storyChoices, plan.story)
 	seen.storyOptions = shown
 	for _, o := range storyChoices {
 		if strings.Contains(def, o) {
@@ -703,17 +710,17 @@ func (s *initSession) run(plan initPlan) initSeen {
 	case "GitHub Issues":
 		seen.detailAsked = true
 		seen.detailDef = s.input("リポジトリ", "リポジトリ", plan.invalid["detail"], plan.detail)
-	case ".vanda/adapters/ のアダプタ":
+	case "カスタムアダプタ":
 		seen.detailAsked = true
-		seen.detailDef = s.input(".vanda/adapters/ のアダプタの名前", "名前", plan.invalid["detail"], plan.detail)
+		seen.detailDef = s.input("カスタムアダプタの名前", "名前", plan.invalid["detail"], plan.detail)
 		seen.argsAsked = true
-		seen.argsDef = s.input(".vanda/adapters/ のアダプタの引数", "引数", nil, plan.adapterArgs)
+		seen.argsDef = s.input("カスタムアダプタの引数", "引数", nil, plan.adapterArgs)
 	}
 	seen.idDefault = s.input("ID の書き方", "ID", plan.invalid["id"], plan.idPattern)
 	var prev string
 	prev, seen.langOptions, seen.langSelected = s.multiSelect("言語", "言語", plan.toggle)
 	for {
-		f, _ := fieldOf(s.waitFor("言語のパターンか作るかの問い", fieldIsNot(prev)))
+		f, _ := fieldOf(s.waitFor("言語のパターンか作るかの質問", fieldIsNot(prev)))
 		if strings.Contains(f.title, "作りますか") {
 			key := "y"
 			if plan.confirm == "n" {
@@ -724,10 +731,10 @@ func (s *initSession) run(plan initPlan) initSeen {
 		}
 		lang := langOf(f.title)
 		if lang == "" || !strings.Contains(f.title, "読むファイル") {
-			s.t.Fatalf("言語ごとのパターンの問いでも、作るかの問いでもない\n%s", s.screen())
+			s.t.Fatalf("言語ごとのパターンの質問でも、作るかの質問でもない\n%s", s.screen())
 		}
 		seen.langsAsked = append(seen.langsAsked, lang)
-		seen.patterns[lang] = s.input(lang+" のパターン", f.title, nil, plan.patterns[lang])
+		seen.patterns[lang] = s.input(lang+" のパターン", f.title, plan.invalid[lang], plan.patterns[lang])
 		prev = f.title
 	}
 }
@@ -749,6 +756,7 @@ type initConfig struct {
 	Annotation []struct {
 		Paths   []string `toml:"paths"`
 		Adapter string   `toml:"adapter"`
+		Types   []string `toml:"types"`
 		Command []string `toml:"command"`
 	} `toml:"annotation"`
 	Story *struct {
@@ -788,20 +796,42 @@ func annotationsOf(c initConfig) []string {
 	return out
 }
 
-// 計画の「問い 5 の言語の見つけ方と既定のパターン」の表
-var initLangs = []struct {
-	name, file, pattern, adapter string
-}{
-	{"Go", "internal/x/x_test.go", "**/*_test.go", "go"},
-	{"シナリオ", "e2e/a.txtar", "**/*.txtar", "txtar"},
-	{"TLA+", "spec/S.tla", "**/*.tla", "tla"},
-	{"SQL", "db/schema.sql", "**/*.sql", "sql"},
+// 組み込みのアダプタの既定のタイプ（docs/plans/annotation-types.md の 1）。vanda init は、選んだ言語のものをそのまま書く
+var defaultTypes = map[string][]string{
+	"go":    {"unit-test", "cross-check", "random-check", "interface-test", "concurrency-test", "sensor"},
+	"txtar": {"scenario-test"},
+	"tla":   {"model-check"},
+	"sql":   {"guardrail"},
+	"ts":    {"unit-test"},
 }
 
-// checkNoComments は、作った 4 つのファイルにコメントの行がないことを確かめる。
+// checkDefaultTypes は、設定の [[annotation]] のそれぞれに、そのアダプタの既定のタイプが書かれているかを確かめる。
+func checkDefaultTypes(t *testing.T, c initConfig) {
+	t.Helper()
+	for _, a := range c.Annotation {
+		if want := defaultTypes[a.Adapter]; !reflect.DeepEqual(sortedCopy(a.Types), sortedCopy(want)) {
+			t.Errorf("[[annotation]] adapter %s の types: %v（思ったもの %v）", a.Adapter, a.Types, want)
+		}
+	}
+}
+
+// 計画の「問い 5 の言語の見つけ方と既定のパターン」の表
+var initLangs = []struct {
+	name, file string
+	patterns   []string
+	adapter    string
+}{
+	{"Go", "internal/x/x_test.go", []string{"**/*_test.go"}, "go"},
+	{"シナリオ", "e2e/a.txtar", []string{"**/*.txtar"}, "txtar"},
+	{"TLA+", "spec/S.tla", []string{"**/*.tla"}, "tla"},
+	{"SQL", "db/schema.sql", []string{"**/*.sql"}, "sql"},
+	{"TypeScript", "web/src/a.test.ts", []string{"**/*.test.ts", "**/*.test.tsx"}, "ts"},
+}
+
+// checkNoComments は、作った 5 つのファイルにコメントの行がないことを確かめる。
 func checkNoComments(t *testing.T, root string) {
 	t.Helper()
-	for _, f := range []string{"config.toml", "promises.toml", "agreements.toml", "checks/ci.toml"} {
+	for _, f := range []string{"config.toml", "promises.toml", "agreements.toml", "checks/ci.toml", "checks/main.toml"} {
 		data, err := os.ReadFile(filepath.Join(root, ".vanda", f))
 		if err != nil {
 			t.Errorf(".vanda/%s ができていない: %v", f, err)
@@ -827,43 +857,9 @@ func initSetup(t *testing.T) (string, string) {
 
 // ---- テスト ----
 
-// 偽の GitHub。vanda doctor が呼ぶ GET /repos/<owner>/<repo> に、Issues が使えるリポジトリとして応える
-const fakeRepoToken = "gho_inittesttoken"
-
-type fakeRepoAPI struct {
-	URL  string
-	mu   sync.Mutex
-	hits int
-}
-
-func newFakeRepoAPI(t *testing.T, repo string) *fakeRepoAPI {
-	t.Helper()
-	f := &fakeRepoAPI{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		auth := req.Header.Get("Authorization")
-		if req.Method != http.MethodGet || req.URL.Path != "/repos/"+repo || (auth != "Bearer "+fakeRepoToken && auth != "token "+fakeRepoToken) {
-			writeGitHubError(w, http.StatusNotFound, "Not Found")
-			return
-		}
-		f.mu.Lock()
-		f.hits++
-		f.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_, _ = w.Write([]byte(`{"full_name":"` + repo + `","has_issues":true}`))
-	}))
-	t.Cleanup(srv.Close)
-	f.URL = srv.URL
-	return f
-}
-
-func (f *fakeRepoAPI) called() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.hits > 0
-}
-
 // CMD-11
-func Test既定の答えのまま進めると読み取った値で4つのファイルができdoctorとciの審査が通る(t *testing.T) {
+// @vanda:evidence start-with-init
+func Test既定の答えのまま進めると読み取った値で5つのファイルができciのチェックが通る(t *testing.T) {
 	t.Parallel()
 	bin, version := initSetup(t)
 	var files []string
@@ -878,6 +874,17 @@ func Test既定の答えのまま進めると読み取った値で4つのファ�
 	}
 	if seen.baseDefault != "origin/main" || seen.storyDefault != "GitHub Issues" || seen.detailDef != "owner/app" || seen.idDefault != "#[0-9]+" {
 		t.Errorf("既定の答え: %+v", seen)
+	}
+
+	var made []string
+	for p := range snapshotDir(t, filepath.Join(r.root, ".vanda")) {
+		if !strings.HasSuffix(p, "/") {
+			made = append(made, filepath.ToSlash(p))
+		}
+	}
+	sort.Strings(made)
+	if want := []string{"agreements.toml", "checks/ci.toml", "checks/main.toml", "config.toml", "promises.toml"}; !reflect.DeepEqual(made, want) {
+		t.Errorf(".vanda/ にできたファイル: %v（思ったもの %v）", made, want)
 	}
 
 	c := readInitConfig(t, r.root)
@@ -895,12 +902,14 @@ func Test既定の答えのまま進めると読み取った値で4つのファ�
 	}
 	var want []string
 	for _, l := range initLangs {
-		want = append(want, l.adapter+" "+l.pattern)
+		want = append(want, l.adapter+" "+strings.Join(l.patterns, ","))
 	}
 	sort.Strings(want)
 	if got := annotationsOf(c); !reflect.DeepEqual(got, want) {
 		t.Errorf("[[annotation]]: %v（思ったもの %v）", got, want)
 	}
+	// 既定のタイプは質問せずに書く
+	checkDefaultTypes(t, c)
 	for _, f := range []string{"promises.toml", "agreements.toml"} {
 		data, err := os.ReadFile(filepath.Join(r.root, ".vanda", f))
 		if err != nil || strings.TrimSpace(string(data)) != "" {
@@ -913,45 +922,38 @@ func Test既定の答えのまま進めると読み取った値で4つのファ�
 	if !strings.Contains(g, "[[layer]]") {
 		t.Errorf("案内に [[layer]] を書くことが出ていない\n%s", s.screen())
 	}
+	// ブランチでは ci.toml を --base <ベースブランチ> で、ベースブランチでは main.toml を動かす
 	if !strings.Contains(g, "vanda check .vanda/checks/ci.toml --base origin/main") {
-		t.Errorf("案内に、CI に足す vanda check が出ていない\n%s", s.screen())
+		t.Errorf("案内に、ブランチで動かす vanda check が出ていない\n%s", s.screen())
+	}
+	if !strings.Contains(g, "vanda check .vanda/checks/main.toml") || strings.Contains(g, "vanda check .vanda/checks/main.toml --base") {
+		t.Errorf("案内に、ベースブランチで動かす vanda check（--base なし）が出ていない\n%s", s.screen())
 	}
 	// コミットはしない
 	if n := r.g.run("rev-list", "--count", "HEAD"); n != "1" {
 		t.Errorf("vanda init がコミットした（%s 個）", n)
 	}
 
-	// vanda doctor は GitHub に繋がるかを確かめるので、作った設定の api_url だけを偽の GitHub に向ける
-	gh := newFakeRepoAPI(t, "owner/app")
-	cfgText, err := os.ReadFile(filepath.Join(r.root, ".vanda", "config.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, r.root, ".vanda/config.toml", strings.Replace(string(cfgText), "[story]\n", "[story]\napi_url = \""+gh.URL+"\"\n", 1))
-	env := append(append([]string(nil), r.g.env...), "GH_TOKEN="+fakeRepoToken)
-	doctor := exec.Command(bin, "doctor")
-	doctor.Dir, doctor.Env = r.root, env
-	if out, err := doctor.CombinedOutput(); err != nil {
-		t.Errorf("作った設定で vanda doctor が通らない: %v\n%s", err, out)
-	}
-	if !gh.called() {
-		t.Errorf("vanda doctor が、偽の GitHub のリポジトリを読みに来ていない")
-	}
-	// 作った直後のブランチにはストーリーの ID のあるコミットがないので、--story がなければストーリーが分からず止まる
-	check := exec.Command(bin, "check", ".vanda/checks/ci.toml", "--base", "origin/main")
-	check.Dir, check.Env = r.root, env
-	if out, err := check.CombinedOutput(); err == nil || !strings.Contains(string(out), "ストーリー") {
-		t.Errorf("--story なしの vanda check が、ストーリーが分からないとして止まらない: %v\n%s", err, out)
-	}
-	check = exec.Command(bin, "check", ".vanda/checks/ci.toml", "--base", "origin/main", "--story", "#1")
-	check.Dir, check.Env = r.root, env
-	if out, err := check.CombinedOutput(); err != nil {
-		t.Errorf("作った審査の設定で vanda check --story #1 が通らない: %v\n%s", err, out)
+	// チェックは HEAD のコミットの中身だけを読むので、作ったファイルをストーリー #1 のコミットにしてから動かす。
+	// ストーリーはトレーラーから #1 に決まるので --story はいらず、--story #1 でも通る
+	r.g.commitAll("(chore) vanda init で作ったファイルを足す", "#1")
+	// 本物の gh のトークンを読まないよう、偽の gh を PATH の先頭に置く
+	env := ghEnv(r.g.env, fakeGH(t, nil))
+	for _, args := range [][]string{
+		{"check", ".vanda/checks/ci.toml", "--base", "origin/main"},
+		{"check", ".vanda/checks/ci.toml", "--base", "origin/main", "--story", "#1"},
+	} {
+		check := exec.Command(bin, args...)
+		check.Dir, check.Env = r.root, env
+		if out, err := check.CombinedOutput(); err != nil {
+			t.Errorf("作ったチェックの設定で vanda %v が通らない: %v\n%s", args, err, out)
+		}
 	}
 }
 
-// CMD-11: ストーリーの置き場所の選択肢の全部で、問い 3・4 の出方と既定と、書かれる [story] が合う
-func Testストーリーの置き場所の選択肢ごとに問いの出方と既定とstoryの中身が合う(t *testing.T) {
+// CMD-11: ストーリーストアの選択肢の全部で、質問 3・4 の出方と既定と、書かれる [story] が合う
+// @vanda:evidence start-with-init
+func Testストーリーストアの選択肢ごとに質問の出方と既定とstoryの中身が合う(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
 	cases := []struct {
@@ -959,8 +961,8 @@ func Testストーリーの置き場所の選択肢ごとに問いの出方と�
 		detail      string
 		args        string
 		idPattern   string
-		detailAsked bool   // リポジトリか、.vanda/adapters/ のアダプタの名前の問いが出るか
-		argsAsked   bool   // .vanda/adapters/ のアダプタの引数の問いが出るか
+		detailAsked bool   // リポジトリか、カスタムアダプタの名前の質問が出るか
+		argsAsked   bool   // カスタムアダプタの引数の質問が出るか
 		detailDef   string // 空なら既定なし
 		idDefault   string // 空なら既定なし
 		adapter     string
@@ -969,8 +971,8 @@ func Testストーリーの置き場所の選択肢ごとに問いの出方と�
 		wantPattern string
 	}{
 		{"GitHub Issues", "", "", "", true, false, "owner/app", "#[0-9]+", "github", "owner/app", nil, "#[0-9]+"},
-		// .vanda/adapters/ のアダプタの引数は、空白で区切って分ける
-		{".vanda/adapters/ のアダプタ", "jira-story", "--project APP", "PROJ-[0-9]+", true, true, "", "", "jira-story", "", []string{"--project", "APP"}, "PROJ-[0-9]+"},
+		// カスタムアダプタの引数は、空白で区切って分ける
+		{"カスタムアダプタ", "jira-story", "--project APP", "PROJ-[0-9]+", true, true, "", "", "jira-story", "", []string{"--project", "APP"}, "PROJ-[0-9]+"},
 		{"使わない", "", "", "PROJ-[0-9]+", false, false, "", "", "", "", nil, "PROJ-[0-9]+"},
 	}
 	for _, c := range cases {
@@ -983,20 +985,20 @@ func Testストーリーの置き場所の選択肢ごとに問いの出方と�
 				t.Fatalf("vanda init が %d で終わった\n%s", code, s.screen())
 			}
 			if seen.detailAsked != c.detailAsked || seen.argsAsked != c.argsAsked {
-				t.Errorf("リポジトリか名前の問いが出たか %v・引数の問いが出たか %v（思ったもの %v・%v）", seen.detailAsked, seen.argsAsked, c.detailAsked, c.argsAsked)
+				t.Errorf("リポジトリか名前の質問が出たか %v・引数の質問が出たか %v（思ったもの %v・%v）", seen.detailAsked, seen.argsAsked, c.detailAsked, c.argsAsked)
 			}
 			if seen.detailDef != c.detailDef {
 				t.Errorf("リポジトリか名前の既定: %q（思ったもの %q）", seen.detailDef, c.detailDef)
 			}
 			if seen.argsDef != "" {
-				t.Errorf(".vanda/adapters/ のアダプタの引数に既定がある: %q", seen.argsDef)
+				t.Errorf("カスタムアダプタの引数に既定がある: %q", seen.argsDef)
 			}
 			if seen.idDefault != c.idDefault {
 				t.Errorf("ID の書き方の既定: %q（思ったもの %q。空は既定なし）", seen.idDefault, c.idDefault)
 			}
 			// 作った直後には、まだアダプタを置いていない。誤りにせず、置く場所を案内する
 			if c.adapter == "jira-story" && !strings.Contains(s.guidance(), ".vanda/adapters/jira-story") {
-				t.Errorf("案内に、.vanda/adapters/jira-story にアダプタを置くことが出ていない\n%s", s.screen())
+				t.Errorf("案内に、.vanda/adapters/jira-story にカスタムアダプタを置くことが出ていない\n%s", s.screen())
 			}
 			st := readInitConfig(t, r.root).Story
 			if st == nil || st.Adapter != c.adapter || st.Repository != c.repository || !reflect.DeepEqual(st.Args, c.wantArgs) || st.Command != nil || st.IDPattern != c.wantPattern {
@@ -1007,7 +1009,8 @@ func Testストーリーの置き場所の選択肢ごとに問いの出方と�
 }
 
 // CMD-11: 見つからなかった言語を選ぶと書かれ、選びを外すと書かれない
-func Test言語を選ぶ問いで見つからなかった言語を選ぶと書かれ選びを外すと書かれない(t *testing.T) {
+// @vanda:evidence start-with-init
+func Test言語を選ぶ質問で見つからなかった言語を選ぶと書かれ選びを外すと書かれない(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
 	r := newInitRepo(t, "", false, "e2e/a.txtar", "db/schema.sql")
@@ -1041,7 +1044,8 @@ func newEmptyInitRepo(t *testing.T) *initRepo {
 }
 
 // CMD-11: 初期化した直後のリポジトリでも、言語を選んで [[annotation]] を書ける。1 つも選ばなければ、案内に
-// [[annotation]] を書くことが足される（.vanda/adapters/ のアダプタを .vanda/adapters/ に置いて足せることは、いつも出る）
+// [[annotation]] を書くことが足される（.vanda/adapters/ にカスタムアダプタを置いて足せることは、いつも出る）
+// @vanda:evidence start-with-init
 func Test初期化した直後のリポジトリでも言語を選べ1つも選ばなければ案内にannotationを書くことが出る(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
@@ -1089,15 +1093,16 @@ func Test初期化した直後のリポジトリでも言語を選べ1つも選�
 		without = s.guidance()
 	})
 	if !strings.Contains(withLangs, ".vanda/adapters/") || !strings.Contains(without, ".vanda/adapters/") {
-		t.Errorf("案内に、.vanda/adapters/ のアダプタを .vanda/adapters/ に置いて足せることが出ていない\n--- 選んだとき\n%s\n--- 選ばないとき\n%s", withLangs, without)
+		t.Errorf("案内に、.vanda/adapters/ にカスタムアダプタを置いて足せることが出ていない\n--- 選んだとき\n%s\n--- 選ばないとき\n%s", withLangs, without)
 	}
 	if annotationLines(without) <= annotationLines(withLangs) {
 		t.Errorf("1 つも選ばなかったときの案内に、[[annotation]] を書くことが足されていない\n--- 選んだとき\n%s\n--- 選ばないとき\n%s", withLangs, without)
 	}
 }
 
-// CMD-11: 答えを変えると、その値で書かれる（ベースブランチ、リポジトリ、ID の書き方、読むファイルのパターン。.vanda/adapters/ のアダプタの名前と引数は
-// ストーリーの置き場所の選択肢のテストで変える）
+// CMD-11: 答えを変えると、その値で書かれる（ベースブランチ、リポジトリ、ID の書き方、読むファイルのパターン。カスタムアダプタの名前と引数は
+// ストーリーストアの選択肢のテストで変える）
+// @vanda:evidence start-with-init
 func Test答えを変えるとその値で書かれる(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
@@ -1106,7 +1111,8 @@ func Test答えを変えるとその値で書かれる(t *testing.T) {
 	s := startInit(t, bin, r.root, r.g.env)
 	s.run(initPlan{
 		base: "develop", detail: "other/repo", idPattern: "[A-Z]+-[0-9]+",
-		patterns: map[string]string{"Go": "internal/**/*_test.go", "シナリオ": "e2e/**/*.txtar"},
+		// パターンは空白で区切って複数書ける
+		patterns: map[string]string{"Go": "internal/**/*_test.go cmd/**/*_test.go", "シナリオ": "e2e/**/*.txtar"},
 	})
 	if code := s.wait(); code != 0 {
 		t.Fatalf("vanda init が %d で終わった\n%s", code, s.screen())
@@ -1118,21 +1124,22 @@ func Test答えを変えるとその値で書かれる(t *testing.T) {
 	if c.Story == nil || c.Story.Repository != "other/repo" || c.Story.IDPattern != "[A-Z]+-[0-9]+" {
 		t.Errorf("[story]: %+v", c.Story)
 	}
-	if got, want := annotationsOf(c), []string{"go internal/**/*_test.go", "txtar e2e/**/*.txtar"}; !reflect.DeepEqual(got, want) {
+	if got, want := annotationsOf(c), []string{"go internal/**/*_test.go,cmd/**/*_test.go", "txtar e2e/**/*.txtar"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("[[annotation]]: %v（思ったもの %v）", got, want)
 	}
 }
 
-// CMD-11: 形に合わない答えは、理由が出て同じ問いにとどまる（選択肢は矢印キーで選ぶので、選択肢にない番号は書けない）
-func Test形に合わない答えは理由が出て同じ問いにとどまる(t *testing.T) {
+// CMD-11: 形に合わない答えは、理由が出て同じ質問にとどまる（選択肢は矢印キーで選ぶので、選択肢にない番号は書けない）
+// @vanda:evidence start-with-init
+func Test形に合わない答えは理由が出て同じ質問にとどまる(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
-	t.Run("既定のないIDの書き方の空と正規表現の誤りと空の文字列に当たる正規表現", func(t *testing.T) {
+	t.Run("既定のないIDの書き方の空と正規表現の誤りと空の文字列にマッチする正規表現", func(t *testing.T) {
 		t.Parallel()
 		r := newInitRepo(t, "", false)
 		s := startInit(t, bin, r.root, r.g.env)
 		s.run(initPlan{
-			story: ".vanda/adapters/ のアダプタ", detail: "jira-story", idPattern: "PROJ-[0-9]+",
+			story: "カスタムアダプタ", detail: "jira-story", idPattern: "PROJ-[0-9]+",
 			invalid: map[string][]string{"id": {"", "[", "a*"}},
 		})
 		if code := s.wait(); code != 0 {
@@ -1156,7 +1163,35 @@ func Test形に合わない答えは理由が出て同じ問いにとどまる(t
 	})
 }
 
+// CMD-11: 読むファイルのパターンの書き方の誤り（config-pattern-syntax）は、理由が出て同じ質問にとどまり、設定に書かれない。
+// @vanda:evidence start-with-init
+func Test読むファイルのパターンの書き方が誤っていると理由が出て聞き直し入れ直したパターンだけが書かれる(t *testing.T) {
+	t.Parallel()
+	bin, _ := initSetup(t)
+	r := newInitRepo(t, "https://github.com/owner/app.git", true, "internal/x/x_test.go")
+	s := startInit(t, bin, r.root, r.g.env)
+	s.run(initPlan{
+		patterns: map[string]string{"Go": "internal/**/*_test.go cmd/**/*_test.go"},
+		invalid: map[string][]string{"Go": {
+			"./**/*_test.go",           // . の部分
+			"a/../b",                   // .. の部分
+			"a//b",                     // 空の部分
+			"a/",                       // 終わりの空の部分
+			"/a",                       // / で始まる
+			"[",                        // 閉じていない [
+			"internal/**/*_test.go /a", // 空白で区切った 2 つのうち 1 つだけが誤り
+		}},
+	})
+	if code := s.wait(); code != 0 {
+		t.Fatalf("vanda init が %d で終わった\n%s", code, s.screen())
+	}
+	if got, want := annotationsOf(readInitConfig(t, r.root)), []string{"go internal/**/*_test.go,cmd/**/*_test.go"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("[[annotation]]: %v（思ったもの %v）", got, want)
+	}
+}
+
 // CMD-11: 作る前の確かめで n と答えると、何も作られない
+// @vanda:evidence start-with-init
 func Test作る前の確かめでnと答えると何も作られない(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
@@ -1171,12 +1206,13 @@ func Test作る前の確かめでnと答えると何も作られない(t *testin
 	}
 }
 
-// CMD-11: 途中で入力を終える（Ctrl+D）と、何も作られない。問いごとに回す
+// CMD-11: 途中で入力を終える（Ctrl+D）と、何も作られない。質問ごとに回す
+// @vanda:evidence start-with-init
 func Test途中で入力を終えると何も作られない(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
-	// 問いの題に出る言葉。remote が GitHub なのでリポジトリの問いが出る。シナリオだけが見つかる
-	steps := []string{"ベースブランチ", "ストーリーの置き場所", "リポジトリ", "ID", "言語", "読むファイル", "作りますか"}
+	// 質問の題に出る言葉。remote が GitHub なのでリポジトリの質問が出る。シナリオだけが見つかる
+	steps := []string{"ベースブランチ", "ストーリーストア", "リポジトリ", "ID", "言語", "読むファイル", "作りますか"}
 	for i, step := range steps {
 		t.Run(step+"で終える", func(t *testing.T) {
 			t.Parallel()
@@ -1200,6 +1236,7 @@ func Test途中で入力を終えると何も作られない(t *testing.T) {
 }
 
 // CMD-11: 止める場合は、何も書かれず、理由が標準エラーに出て、終了コードが 1
+// @vanda:evidence start-with-init
 func Test止める場合は何も書かず理由を標準エラーに出し終了コード1で終わる(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
@@ -1216,12 +1253,20 @@ func Test止める場合は何も書かず理由を標準エラーに出し終�
 		}
 	}
 
-	// 端末でない。標準入力と標準出力の片方か両方が端末でない、の 3 通り
-	for _, c := range []struct {
-		name          string
-		stdin, stdout bool // 端末か
-	}{{"標準入力が端末でない", false, true}, {"標準出力が端末でない", true, false}, {"どちらも端末でない", false, false}} {
-		t.Run(c.name, func(t *testing.T) {
+	// 端末でない。標準入力と標準出力のそれぞれが、端末・パイプ・/dev/null のどれかで、片方か両方が端末でない 8 通り。
+	// /dev/null は文字デバイスだが端末ではない
+	kinds := []string{"端末", "パイプ", "/dev/null"}
+	type streams struct{ stdin, stdout string }
+	var cases []streams
+	for _, in := range kinds {
+		for _, out := range kinds {
+			if in != "端末" || out != "端末" {
+				cases = append(cases, streams{in, out})
+			}
+		}
+	}
+	for _, c := range cases {
+		t.Run("標準入力が"+c.stdin+"で標準出力が"+c.stdout, func(t *testing.T) {
 			t.Parallel()
 			r := newInitRepo(t, "https://github.com/owner/app.git", true)
 			before := snapshotDir(t, r.root)
@@ -1232,15 +1277,30 @@ func Test止める場合は何も書かず理由を標準エラーに出し終�
 			defer ptmx.Close()
 			defer tty.Close()
 			go func() { _, _ = bytes.NewBuffer(nil).ReadFrom(ptmx) }()
+			devNull, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer devNull.Close()
 			cmd := exec.Command(bin, "init")
 			cmd.Dir, cmd.Env = r.root, r.g.env
 			var stdout, stderr bytes.Buffer
-			cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(nil), &stdout, &stderr
-			if c.stdin {
+			cmd.Stderr = &stderr
+			switch c.stdin {
+			case "端末":
 				cmd.Stdin = tty
+			case "パイプ":
+				cmd.Stdin = bytes.NewReader(nil)
+			default:
+				cmd.Stdin = devNull
 			}
-			if c.stdout {
+			switch c.stdout {
+			case "端末":
 				cmd.Stdout = tty
+			case "パイプ":
+				cmd.Stdout = &stdout
+			default:
+				cmd.Stdout = devNull
 			}
 			err = cmd.Start()
 			if err != nil {
@@ -1261,7 +1321,7 @@ func Test止める場合は何も書かず理由を標準エラーに出し終�
 					return 0
 				case <-time.After(15 * time.Second):
 					_ = cmd.Process.Kill()
-					t.Fatalf("端末でないのに vanda init が止まらない（問いかけて待っている）")
+					t.Fatalf("端末でないのに vanda init が止まらない（プロンプトを出して待っている）")
 					return -1
 				}
 			}
@@ -1327,6 +1387,7 @@ func snapshotDir(t *testing.T, dir string) map[string]string {
 // ---- 擬似端末を通さないテスト（initcmd の公開の関数を直に呼ぶ） ----
 
 // CMD-11: remote の URL の形ごとに、GitHub のリポジトリが読めるか
+// @vanda:evidence start-with-init
 func Test_remoteのURLの形ごとにGitHubのリポジトリが読めるかが決まる(t *testing.T) {
 	t.Parallel()
 	for _, c := range initRemotes {
@@ -1358,8 +1419,9 @@ var initRemotes = []struct {
 	{"remoteなし", "", false},
 }
 
-// CMD-11: remote の URL の形ごとに、ストーリーの置き場所・リポジトリ・ベースブランチの既定の答えが決まる
-func Test_remoteのURLの形ごとにストーリーの置き場所とリポジトリとベースブランチの既定の答えが決まる(t *testing.T) {
+// CMD-11: remote の URL の形ごとに、ストーリーストア・リポジトリ・ベースブランチの既定の答えが決まる
+// @vanda:evidence start-with-init
+func Test_remoteのURLの形ごとにストーリーストアとリポジトリとベースブランチの既定の答えが決まる(t *testing.T) {
 	t.Parallel()
 	for _, c := range initRemotes {
 		t.Run(c.name, func(t *testing.T) {
@@ -1393,15 +1455,17 @@ func Test_remoteのURLの形ごとにストーリーの置き場所とリポジ�
 	})
 }
 
-// CMD-11: 言語のあるなしの 16 通りで、見つかる言語と、その既定のパターンが合う
-func Test言語のあるなしの16通りで見つかる言語と既定のパターンが合う(t *testing.T) {
+// CMD-11: 言語のあるなしの全部の組み合わせ（5 つの言語で 32 通り）で、見つかる言語と、その既定のパターンが合う。
+// 既定のパターンは、言語ごとに書いた順に比べる（ts は 2 つ）
+// @vanda:evidence start-with-init
+func Test言語のあるなしの全部の組み合わせで見つかる言語と既定のパターンが合う(t *testing.T) {
 	t.Parallel()
 	for mask := 0; mask < 1<<len(initLangs); mask++ {
 		var files, want []string
 		for i, l := range initLangs {
 			if mask&(1<<i) != 0 {
 				files = append(files, l.file)
-				want = append(want, l.adapter+" "+l.pattern)
+				want = append(want, l.adapter+" "+strings.Join(l.patterns, " "))
 			}
 		}
 		label := strings.Join(want, "と")
@@ -1410,7 +1474,7 @@ func Test言語のあるなしの16通りで見つかる言語と既定のパタ
 		}
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
-			// 見つけ方に当たらないファイル（_test.go でない Go）も置いておく
+			// 見つけ方にマッチしないファイル（_test.go でない Go）も置いておく
 			r := newInitRepo(t, "", false, append(files, "internal/x/x.go")...)
 			d, err := initcmd.Detect(r.root)
 			if err != nil {
@@ -1418,9 +1482,9 @@ func Test言語のあるなしの16通りで見つかる言語と既定のパタ
 			}
 			var got []string
 			for _, l := range d.Languages {
-				got = append(got, l.Name+" "+l.Pattern)
+				got = append(got, l.Name+" "+strings.Join(l.Patterns, " "))
 			}
-			// 並びは言語の表の順（Go・シナリオ・TLA+・SQL）
+			// 並びは言語の表の順（Go・シナリオ・TLA+・SQL・TypeScript）
 			if !reflect.DeepEqual(got, want) && !(len(got) == 0 && len(want) == 0) {
 				t.Errorf("見つかった言語: %v（思ったもの %v）", got, want)
 			}
@@ -1433,7 +1497,7 @@ func initLanguage(t *testing.T, name, pattern string) initcmd.Language {
 	t.Helper()
 	for _, b := range annotation.Builtins {
 		if b.Name == name {
-			return initcmd.Language{AdapterInfo: b, Pattern: pattern}
+			return initcmd.Language{AdapterInfo: b, Patterns: strings.Fields(pattern)}
 		}
 	}
 	t.Fatalf("アダプタ %s がない", name)
@@ -1450,8 +1514,9 @@ func filesToDir(t *testing.T, files [][2]string) string {
 	return root
 }
 
-// CMD-11: 答えから作る 4 つのファイル。置き場所の選択肢の全部と、言語の選び方で、書かれる [story] と [[annotation]] が合う
-func Test答えから作る4つのファイルは置き場所と言語の答えのとおりに値だけで書かれる(t *testing.T) {
+// CMD-11: 答えから作る 5 つのファイル。ストーリーストアの選択肢の全部と、言語の選び方で、書かれる [story] と [[annotation]] が合う
+// @vanda:evidence start-with-init
+func Test答えから作る5つのファイルはストーリーストアと言語の答えのとおりに値だけで書かれる(t *testing.T) {
 	t.Parallel()
 	bin, version := initSetup(t)
 	cases := []struct {
@@ -1481,7 +1546,7 @@ func Test答えから作る4つのファイルは置き場所と言語の答え�
 			for _, f := range files {
 				paths = append(paths, f[0])
 			}
-			if want := []string{".vanda/config.toml", ".vanda/promises.toml", ".vanda/agreements.toml", ".vanda/checks/ci.toml"}; !reflect.DeepEqual(paths, want) {
+			if want := []string{".vanda/config.toml", ".vanda/promises.toml", ".vanda/agreements.toml", ".vanda/checks/ci.toml", ".vanda/checks/main.toml"}; !reflect.DeepEqual(paths, want) {
 				t.Fatalf("作るファイル: %v（思ったもの %v）", paths, want)
 			}
 			root := filesToDir(t, files)
@@ -1505,54 +1570,76 @@ func Test答えから作る4つのファイルは置き場所と言語の答え�
 			if got := annotationsOf(cfg); !reflect.DeepEqual(got, c.anns) && !(len(got) == 0 && len(c.anns) == 0) {
 				t.Errorf("[[annotation]]: %v（思ったもの %v）", got, c.anns)
 			}
+			checkDefaultTypes(t, cfg)
 			for _, f := range []string{"promises.toml", "agreements.toml"} {
 				if data, err := os.ReadFile(filepath.Join(root, ".vanda", f)); err != nil || strings.TrimSpace(string(data)) != "" {
 					t.Errorf(".vanda/%s が空でない（%v）: %q", f, err, data)
 				}
 			}
 			checkNoComments(t, root)
-			// 作った設定は、vanda に読める（置き場所に繋ぎに行かない「使わない」で、vanda doctor を通す）
+			// 作った設定は、vanda に読める。チェックは HEAD のコミットの中身だけを読むので、コミットしてから動かす
 			if c.a.Store == "none" {
 				g := newRVGit(t, root)
 				g.run("init", "-q", "-b", "main")
-				doctor := exec.Command(bin, "doctor")
-				doctor.Dir, doctor.Env = root, g.env
-				if out, err := doctor.CombinedOutput(); err != nil {
-					t.Errorf("作った設定で vanda doctor が通らない: %v\n%s", err, out)
+				g.commitAll("(chore) vanda init で作ったファイルを足す", "")
+				check := exec.Command(bin, "check", ".vanda/checks/main.toml")
+				check.Dir, check.Env = root, g.env
+				if out, err := check.CombinedOutput(); err != nil {
+					t.Errorf("作った設定で vanda check が通らない: %v\n%s", err, out)
 				}
 			}
 		})
 	}
 }
 
-// CMD-11: 審査の設定には、今ある審査を全部、docs/formats.md の「審査の種類」の順に、審査ごとに決まった範囲で書く
-func Test審査の設定には今ある審査が全部docs_formats_mdの順に決まった範囲で入る(t *testing.T) {
+// CMD-11: チェックの設定には、今あるチェックを、docs/formats.md の「チェックの種類」の順に書く。ブランチで動かす ci.toml はチェックごとに決まったスコープで全部を、
+// ベースブランチで動かす main.toml は story-origin を除いてスコープ all で書く
+// @vanda:evidence start-with-init
+func Testチェックの設定のci_tomlには今あるチェックが全部決まったスコープで入りmain_tomlにはstory_originを除いてスコープallで入る(t *testing.T) {
 	t.Parallel()
-	var doc struct {
-		Check []struct {
-			Name  string `toml:"name"`
-			Scope string `toml:"scope"`
-		} `toml:"check"`
+	// 書けるスコープが 1 つのものはそれ。all と story の両方を書ける agreement と evidence-present は、ブランチではストーリーで変わったものを見る story
+	want := map[string][]string{
+		".vanda/checks/ci.toml": {
+			"promise-list-shape all", "annotation-links all", "story-origin story", "agreement story",
+			"agreement-targets all", "evidence-present story", "unread-files all",
+		},
+		".vanda/checks/main.toml": {
+			"promise-list-shape all", "annotation-links all", "agreement all",
+			"agreement-targets all", "evidence-present all", "unread-files all",
+		},
 	}
-	text := initcmd.ChecksText()
-	if _, err := toml.Decode(text, &doc); err != nil {
-		t.Fatalf("審査の設定を読めない: %v\n%s", err, text)
+	texts := map[string]string{}
+	for _, f := range initcmd.Files(initcmd.Answers{Base: "main", Store: "none", IDPattern: "#[0-9]+"}) {
+		if _, ok := want[f[0]]; ok {
+			texts[f[0]] = f[1]
+		}
 	}
-	var got []string
-	for _, c := range doc.Check {
-		got = append(got, c.Name+" "+c.Scope)
-	}
-	// 書ける範囲が 1 つのものはそれ。all と story の両方を書ける agreement と evidence-present は、ストーリーで変わったものを見る story
-	want := []string{
-		"promise-list-shape all", "annotation-links all", "story-origin story", "agreement story",
-		"agreement-targets all", "evidence-present story", "unread-files all",
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("審査の設定: %v（思ったもの %v）", got, want)
-	}
-	for i, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
-			t.Errorf("審査の設定の %d 行目がコメント: %q", i+1, line)
+	for path, w := range want {
+		text, ok := texts[path]
+		if !ok {
+			t.Errorf("%s を作っていない", path)
+			continue
+		}
+		var doc struct {
+			Check []struct {
+				Name  string `toml:"name"`
+				Scope string `toml:"scope"`
+			} `toml:"check"`
+		}
+		if _, err := toml.Decode(text, &doc); err != nil {
+			t.Fatalf("%s を読めない: %v\n%s", path, err, text)
+		}
+		var got []string
+		for _, c := range doc.Check {
+			got = append(got, c.Name+" "+c.Scope)
+		}
+		if !reflect.DeepEqual(got, w) {
+			t.Errorf("%s: %v（思ったもの %v）", path, got, w)
+		}
+		for i, line := range strings.Split(text, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") {
+				t.Errorf("%s の %d 行目がコメント: %q", path, i+1, line)
+			}
 		}
 	}
 }
@@ -1560,9 +1647,10 @@ func Test審査の設定には今ある審査が全部docs_formats_mdの順に�
 // initRepeat は、読み落としを見つけやすくするために、同じ流れを回す回数。1 回 1〜2 秒で、並べて動かす
 const initRepeat = 30
 
-// CMD-11: 問いが出るのを待ってから答えを 1 回だけ送ると、2 問目以降の答えも読み落とされずに最後まで進む。
+// CMD-11: 質問が出るのを待ってから答えを 1 回だけ送ると、2 問目以降の答えも読み落とされずに最後まで進む。
 // 読み落としはときどきしか起きないので、同じ流れを initRepeat 回まわす
-func Test問いが出てから1回だけ答えを送ると2問目以降の答えも読み落とされずに最後まで進む(t *testing.T) {
+// @vanda:evidence start-with-init
+func Test質問が出てから1回だけ答えを送ると2問目以降の答えも読み落とされずに最後まで進む(t *testing.T) {
 	t.Parallel()
 	bin, _ := initSetup(t)
 	for i := 0; i < initRepeat; i++ {
@@ -1578,5 +1666,351 @@ func Test問いが出てから1回だけ答えを送ると2問目以降の答え
 				t.Errorf(".vanda/config.toml ができていない\n%s", s.screen())
 			}
 		})
+	}
+}
+
+// ---- Enter のすぐ後に届いたキー ----
+
+// enterThrough は、題に steps の言葉を含む質問を、順に、既定の答えのまま Enter で進む。
+func (s *initSession) enterThrough(steps ...string) {
+	s.t.Helper()
+	for _, step := range steps {
+		f := s.waitField(step, step)
+		s.press(step+" で既定のまま進む", keyEnter, fieldIsNot(f.title))
+	}
+}
+
+// enterWith は、題が title の質問に、Enter と after を 1 回の書き込みで送り、別の質問が描き終わるまで待って、
+// その質問を返す。
+func (s *initSession) enterWith(what, title, after string) initField {
+	s.t.Helper()
+	next, _ := fieldOf(s.press(what+" で Enter と次のキーを 1 回の書き込みで送る", keyEnter+after, fieldIsNot(title)))
+	return next
+}
+
+// rewriteInput は、題に keyword を含む入力の質問で、入力欄を消してから a を書き、Enter で答える。質問の題を返す。
+// Enter のすぐ後に届いたキーが、次の質問への入力になるか、捨てられるかは、まだ決まっていない。どちらでも a が
+// 答えになるように、入力欄に何が入っていても消す。
+func (s *initSession) rewriteInput(what, keyword, a string) string {
+	s.t.Helper()
+	f := s.waitField(what, keyword)
+	s.press(what+" の入力欄を消す", keyClear, func(sc string) bool { return cursorOf(sc) == "" })
+	s.press(what+" に書く", a, func(sc string) bool { return cursorOf(sc) == a })
+	s.press(what+" で答えを送る", keyEnter, fieldIsNot(f.title))
+	return f.title
+}
+
+// finishFrom は、題が prev の質問の次から、残りの質問を既定の答えのまま Enter で進み、作るかの質問に y と答える。
+func (s *initSession) finishFrom(prev string) {
+	s.t.Helper()
+	for {
+		f, _ := fieldOf(s.waitFor("残りの質問", fieldIsNot(prev)))
+		if strings.Contains(f.title, "作りますか") {
+			s.press("作るかに答える", "y", fieldIsNot(f.title))
+			return
+		}
+		s.press("「"+f.title+"」で既定のまま進む", keyEnter, fieldIsNot(f.title))
+		prev = f.title
+	}
+}
+
+// CMD-11: Enter を受けた時の値が答えになる。Enter のすぐ後（同じ 1 回の書き込み）に届いたキーは、答え終えた質問の
+// 答えを変えず、フォームは止まらずに最後まで進む。質問の 4 つの種類（入力、1 つ選ぶ、複数選ぶ、作るか）で確かめる。
+// 後から届いたキーが、次の質問への入力になるか、捨てられるかは、まだ決まっていないので、答え終えた質問の答えだけを
+// 確かめる。
+// @vanda:evidence start-with-init
+func Test_Enterと同じ書き込みで後から届いたキーは答え終えた質問の答えを変えずフォームは最後まで進む(t *testing.T) {
+	t.Parallel()
+	bin, _ := initSetup(t)
+	// remote が GitHub なので、ストーリーストアの既定は GitHub Issues、リポジトリの既定は owner/app。シナリオだけが見つかる
+	start := func(t *testing.T) (*initRepo, *initSession) {
+		r := newInitRepo(t, "https://github.com/owner/app.git", true, "e2e/a.txtar")
+		return r, startInit(t, bin, r.root, r.g.env)
+	}
+	created := func(t *testing.T, r *initRepo, s *initSession) initConfig {
+		t.Helper()
+		if code := s.wait(); code != 0 {
+			t.Fatalf("vanda init が %d で終わった\n%s\n%s", code, s.screen(), s.stderr.String())
+		}
+		return readInitConfig(t, r.root)
+	}
+
+	t.Run("入力の質問のリポジトリで既定のままEnterと文字", func(t *testing.T) {
+		t.Parallel()
+		r, s := start(t)
+		s.enterThrough("ベースブランチ", "ストーリーストア")
+		f := s.waitField("リポジトリ", "リポジトリ")
+		if def, _ := f.cursorLine(); def != "owner/app" {
+			t.Fatalf("リポジトリの既定の答えが %q（owner/app のはず）\n%s", def, s.screen())
+		}
+		s.enterWith("リポジトリ", f.title, "x")
+		s.finishFrom(s.rewriteInput("ID の書き方", "ID", "PROJ-[0-9]+"))
+		st := created(t, r, s).Story
+		if st == nil || st.Repository != "owner/app" {
+			t.Errorf("既定のまま Enter で答えたリポジトリが、後から届いた x で変わった: %+v（思ったもの repository owner/app）", st)
+		}
+		if st == nil || st.IDPattern != "PROJ-[0-9]+" {
+			t.Errorf("次の質問に書き直した答えで書かれていない: %+v（思ったもの id_pattern PROJ-[0-9]+）", st)
+		}
+	})
+
+	t.Run("入力の質問の読むファイルのパターンで既定のままEnterと入力欄を消すキー", func(t *testing.T) {
+		t.Parallel()
+		r, s := start(t)
+		s.enterThrough("ベースブランチ", "ストーリーストア", "リポジトリ", "ID", "言語")
+		f := s.waitField("読むファイル", "読むファイル")
+		s.enterWith("読むファイル", f.title, keyClear)
+		s.finishFrom(f.title)
+		if got, want := annotationsOf(created(t, r, s)), []string{"txtar **/*.txtar"}; !reflect.DeepEqual(got, want) {
+			t.Errorf("既定のまま Enter で答えたパターンが、後から届いたキーで変わった。[[annotation]]: %v（思ったもの %v）", got, want)
+		}
+	})
+
+	t.Run("1つ選ぶ質問で既定のGitHub_IssuesのままEnterと下の矢印", func(t *testing.T) {
+		t.Parallel()
+		r, s := start(t)
+		s.enterThrough("ベースブランチ")
+		f := s.waitField("ストーリーストア", "ストーリーストア")
+		if c, _ := f.cursorLine(); !strings.Contains(c, "GitHub Issues") {
+			t.Fatalf("ストーリーストアの既定が GitHub Issues でない（%q）\n%s", c, s.screen())
+		}
+		next := s.enterWith("ストーリーストア", f.title, keyDown)
+		if !strings.Contains(next.title, "リポジトリ") {
+			t.Fatalf("GitHub Issues を選んで Enter を送ったのに、次の質問がリポジトリでない\n%s", s.screen())
+		}
+		s.finishFrom(s.rewriteInput("リポジトリ", "リポジトリ", "other/repo"))
+		st := created(t, r, s).Story
+		if st == nil || st.Adapter != "github" || st.Repository != "other/repo" {
+			t.Errorf("Enter の時に選んでいた GitHub Issues が答えになっていない: %+v（思ったもの adapter github、repository other/repo）", st)
+		}
+	})
+
+	t.Run("1つ選ぶ質問でカスタムアダプタへ動かしてからEnterと下の矢印", func(t *testing.T) {
+		t.Parallel()
+		r, s := start(t)
+		s.enterThrough("ベースブランチ")
+		f := s.waitField("ストーリーストア", "ストーリーストア")
+		s.press("ストーリーストア で下へ動かす", keyDown, func(sc string) bool { return strings.Contains(cursorOf(sc), "カスタムアダプタ") })
+		next := s.enterWith("ストーリーストア", f.title, keyDown)
+		if !strings.Contains(next.title, "名前") {
+			t.Fatalf("カスタムアダプタを選んで Enter を送ったのに、次の質問がカスタムアダプタの名前でない\n%s", s.screen())
+		}
+		s.rewriteInput("カスタムアダプタの名前", "名前", "jira-story")
+		s.enterThrough("引数")
+		s.finishFrom(s.rewriteInput("ID の書き方", "ID", "PROJ-[0-9]+"))
+		st := created(t, r, s).Story
+		if st == nil || st.Adapter != "jira-story" {
+			t.Errorf("Enter の時に選んでいたカスタムアダプタが答えになっていない: %+v（思ったもの adapter jira-story）", st)
+		}
+	})
+
+	// 複数選ぶ質問は、はじめに選ばれているシナリオにカーソルがある。選びを切り替えるキーは、スペースと x
+	for _, k := range []struct{ name, key string }{{"スペース", keySpace}, {"x", "x"}} {
+		multi := func(t *testing.T, move func(s *initSession)) {
+			r, s := start(t)
+			s.enterThrough("ベースブランチ", "ストーリーストア", "リポジトリ", "ID")
+			f := s.waitField("言語", "言語")
+			if c, _ := f.cursorLine(); langOf(c) != "シナリオ" || !strings.Contains(c, "✓") {
+				t.Fatalf("言語の質問のカーソルが、選ばれているシナリオにない（%q）\n%s", c, s.screen())
+			}
+			move(s)
+			next := s.enterWith("言語", f.title, k.key)
+			prev := f.title
+			if strings.Contains(next.title, "読むファイル") {
+				prev = s.rewriteInput("シナリオ のパターン", "読むファイル", "e2e/**/*.txtar")
+			}
+			s.finishFrom(prev)
+			if got, want := annotationsOf(created(t, r, s)), []string{"txtar e2e/**/*.txtar"}; !reflect.DeepEqual(got, want) {
+				t.Errorf("Enter の時の選び（シナリオだけ）が答えになっていない。[[annotation]]: %v（思ったもの %v）", got, want)
+			}
+		}
+		t.Run("複数選ぶ質問で選んでいるシナリオの上でEnterと"+k.name, func(t *testing.T) {
+			t.Parallel()
+			multi(t, func(*initSession) {})
+		})
+		t.Run("複数選ぶ質問で選んでいないTLA+の上でEnterと"+k.name, func(t *testing.T) {
+			t.Parallel()
+			multi(t, func(s *initSession) {
+				s.press("言語 で下へ動かす", keyDown, func(sc string) bool { return langOf(cursorOf(sc)) == "TLA+" })
+			})
+		})
+	}
+
+	// 作るかの質問は、既定の「作る」のまま Enter を送る。後のキーなしの Enter だけで作られることも、同じ流れで確かめる
+	for _, k := range []struct{ name, key string }{{"だけ", ""}, {"と右の矢印", "\x1b[C"}, {"と左の矢印", "\x1b[D"}, {"とn", "n"}} {
+		t.Run("作るかの質問で作るのままEnter"+k.name, func(t *testing.T) {
+			t.Parallel()
+			r, s := start(t)
+			s.enterThrough("ベースブランチ", "ストーリーストア", "リポジトリ", "ID", "言語", "読むファイル")
+			s.waitField("作りますか", "作りますか")
+			s.press("作るか で Enter と次のキーを 1 回の書き込みで送る", keyEnter+k.key, func(string) bool { return false })
+			code := s.wait()
+			if code != 0 || !r.exists(".vanda/config.toml") {
+				t.Errorf("「作る」で Enter を送ったのに、作られていない（終了コード %d、.vanda/config.toml があるか %v）\n%s\n%s", code, r.exists(".vanda/config.toml"), s.screen(), s.stderr.String())
+			}
+		})
+	}
+}
+
+// ---- 端末の状態を戻すことと、組み込みと同じ名前のアダプタ ----
+
+// sttyOf は、端末 tty の今の設定を、stty -g の形で返す。
+func sttyOf(t *testing.T, tty *os.File) string {
+	t.Helper()
+	cmd := exec.Command("stty", "-g")
+	cmd.Stdin = tty
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("stty で端末の設定を読めない: %v", err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// startInitOnTTY は、startInit と同じく vanda init を擬似端末で動かすが、端末の側（tty）と、動かす前の端末の設定を返す。
+func startInitOnTTY(t *testing.T, bin, dir string, env []string) (*initSession, *os.File, string) {
+	t.Helper()
+	ptmx, tty, err := pty.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pty.Setsize(ptmx, &pty.Winsize{Rows: 50, Cols: 120}); err != nil {
+		t.Fatal(err)
+	}
+	s := &initSession{t: t, done: make(chan struct{}), readDone: make(chan struct{}), ptmx: ptmx}
+	s.cmd = exec.Command(bin, "init")
+	s.cmd.Dir = dir
+	s.cmd.Env = append(append([]string(nil), env...), "TERM=xterm-256color")
+	s.cmd.Stdin, s.cmd.Stdout = tty, tty
+	s.cmd.Stderr = &lockedWriter{mu: &s.mu, w: &s.stderr}
+	before := sttyOf(t, tty)
+	if err := s.cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// tty をこちらで開いたままにするので、vanda が終わっても擬似端末の読み取りは終わらない（EOF が来ない）。
+	// 終わった後の画面は見ないので、終わったら読み切ったものとする
+	go func() {
+		<-s.done
+		close(s.readDone)
+	}()
+	go func() {
+		buf := make([]byte, 4096)
+		for {
+			n, err := ptmx.Read(buf)
+			if n > 0 {
+				s.mu.Lock()
+				s.out.Write(buf[:n])
+				s.vt.feed(buf[:n])
+				s.mu.Unlock()
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	go func() {
+		s.err = s.cmd.Wait()
+		close(s.done)
+	}()
+	t.Cleanup(func() {
+		select {
+		case <-s.done:
+		default:
+			_ = s.cmd.Process.Kill()
+			<-s.done
+		}
+		_ = tty.Close()
+		_ = ptmx.Close()
+	})
+	return s, tty, before
+}
+
+// CMD-11: 中断・作らないの答え・誤りのどれで終わっても、vanda init は端末を始める前の状態に戻す
+// @vanda:evidence start-with-init
+func Test_vanda_initは中断や作らないの答えや誤りで終わっても端末を始める前の状態に戻す(t *testing.T) {
+	t.Parallel()
+	bin, _ := initSetup(t)
+	cases := []struct {
+		name string
+		end  func(t *testing.T, s *initSession, r *initRepo)
+	}{
+		{"Ctrl+Cで中断する", func(t *testing.T, s *initSession, r *initRepo) {
+			s.waitField("ベースブランチ", "ベースブランチ")
+			s.press("中断する", "\x03", func(string) bool { return false })
+		}},
+		{"Ctrl+Dで入力を終える", func(t *testing.T, s *initSession, r *initRepo) {
+			s.waitField("ベースブランチ", "ベースブランチ")
+			s.press("入力を終える", keyEOF, func(string) bool { return false })
+		}},
+		{"作らないと答える", func(t *testing.T, s *initSession, r *initRepo) {
+			s.run(initPlan{confirm: "n"})
+		}},
+		// 作るときにリポジトリのルートに書けないと、誤りで終わる
+		{"書けずに誤りで終わる", func(t *testing.T, s *initSession, r *initRepo) {
+			if err := os.Chmod(r.root, 0o555); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(r.root, 0o755) })
+			s.run(initPlan{})
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newInitRepo(t, "https://github.com/owner/app.git", true, "e2e/a.txtar")
+			// vanda を動かす前の端末の設定と比べる
+			s, tty, before := startInitOnTTY(t, bin, r.root, r.g.env)
+			// 質問の間は端末を raw にしている（戻すことの確かめが、何もしていないから通るのでないことを見る）
+			s.waitField("ベースブランチ", "ベースブランチ")
+			if during := sttyOf(t, tty); during == before {
+				t.Errorf("質問の間も、端末の設定が始める前と同じ")
+			}
+			c.end(t, s, r)
+			code := s.wait()
+			if code == 0 {
+				t.Errorf("終了コードが 0（作らずに終わったはず）")
+			}
+			if after := sttyOf(t, tty); after != before {
+				t.Errorf("端末の設定が始める前に戻っていない\n前 %s\n後 %s", before, after)
+			}
+			if r.exists(".vanda") {
+				t.Errorf(".vanda/ ができた")
+			}
+		})
+	}
+}
+
+// CMD-11: カスタムアダプタの名前に、組み込みのアダプタと同じ名前（github・go など）を答えても断らない
+// @vanda:evidence start-with-init
+func Test_vanda_adaptersのアダプタの名前に組み込みのアダプタと同じ名前を答えても断らない(t *testing.T) {
+	t.Parallel()
+	bin, _ := initSetup(t)
+	builtins := []string{"github", "go", "txtar", "tla", "sql", "ts"}
+	// 答えから作るファイル（質問を通さない）
+	for _, name := range builtins {
+		a := initcmd.Answers{Base: "main", Store: "user", Adapter: name, Args: []string{"--x"}, IDPattern: "PROJ-[0-9]+"}
+		root := filesToDir(t, initcmd.Files(a))
+		st := readInitConfig(t, root).Story
+		if st == nil || st.Adapter != name || !reflect.DeepEqual(st.Args, []string{"--x"}) || st.Repository != "" {
+			t.Errorf("名前 %s の [story]: %+v", name, st)
+		}
+	}
+	// 端末で質問して、名前に github と答える
+	r := newInitRepo(t, "", false)
+	s := startInit(t, bin, r.root, r.g.env)
+	// 名前の質問で断らず（聞き直さず）次の質問へ進み、答えたとおりに書く。.vanda/adapters/github がないので組み込みの github が
+	// 使われ、作った後の確かめで、組み込みの github に要る repository がない誤りになり、終了コード 1 で終わる（オーナーの決定）
+	s.run(initPlan{story: "カスタムアダプタ", detail: "github", adapterArgs: "--project APP", idPattern: "PROJ-[0-9]+"})
+	if code := s.wait(); code != 1 {
+		t.Errorf("終了コードが %d（組み込みの github の確かめで誤りになり 1 のはず）\n%s", code, s.stderr.String())
+	}
+	found := false
+	for _, l := range strings.Split(s.stderr.String(), "\n") {
+		found = found || (strings.HasPrefix(l, ".vanda/config.toml:") && strings.Contains(l, "repository がありません"))
+	}
+	if !found {
+		t.Errorf("標準エラーに、組み込みの github に repository がない誤りが出ていない\n%s", s.stderr.String())
+	}
+	if st := readInitConfig(t, r.root).Story; st == nil || st.Adapter != "github" || !reflect.DeepEqual(st.Args, []string{"--project", "APP"}) || st.Repository != "" {
+		t.Errorf("名前に github と答えたときの [story]: %+v", st)
 	}
 }

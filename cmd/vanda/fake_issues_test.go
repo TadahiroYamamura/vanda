@@ -17,10 +17,10 @@ import (
 	"testing"
 )
 
-// CM-08 のテストで使う、ストーリーの置き場所（GitHub Issues）の偽の HTTP サーバーと、偽の gh。
+// CM-08 のテストで使う、ストーリーストア（GitHub Issues）の偽の HTTP サーバーと、偽の gh。
 // 本物の GitHub には繋がない。サーバーは httptest で 127.0.0.1 の空いているポートに立て、テストの終わりに止める。
 // 偽のサーバーは、GitHub の REST API のうち、段 2 で読む Issue の取得（GET /repos/{owner}/{repo}/issues/{number}）だけを真似る。
-// 段 2 は読むだけなので、GET のほかの要求は 405 を返して記録し、テストで「書き込んでいない」ことを確かめられるようにする。
+// 段 2 は読むだけなので、GET のほかのリクエストは 405 を返して記録し、テストで「書き込んでいない」ことを確かめられるようにする。
 
 type fakeIssue struct {
 	Title string
@@ -39,9 +39,9 @@ type fakeIssues struct {
 	Token string
 
 	mu       sync.Mutex
-	issues   map[string]fakeIssue // 鍵は "owner/repo#24"
+	issues   map[string]fakeIssue // キーは "owner/repo#24"
 	requests []fakeRequest
-	cutOff   bool // 要求を受けたら、応えずに接続を切る
+	cutOff   bool // リクエストを受けたら、応えずに接続を切る
 }
 
 var fakeIssuePath = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/([0-9]+)$`)
@@ -61,7 +61,7 @@ func (f *fakeIssues) setIssue(repo string, number int, title, body string) {
 	f.issues[fmt.Sprintf("%s#%d", repo, number)] = fakeIssue{Title: title, Body: body}
 }
 
-// cutNetwork は、これからの要求に、応えずに接続を切るようにする（ネットワークの誤り）。
+// cutNetwork は、これからのリクエストに、応えずに接続を切るようにする（ネットワークの誤り）。
 func (f *fakeIssues) cutNetwork() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -137,28 +137,56 @@ const fakeIssueBodyWithAttachments = "タスクの ID を重ならないよう�
 	"仕様の資料: [spec.pdf](https://github.com/user-attachments/files/17000001/spec.pdf)\n"
 
 // fakeGH は、PATH の先頭に置く偽の gh を作り、そのディレクトリを返す。
-// `gh auth token` に、token を出して終わる。token が空なら、gh にログインしていないときのように、終了コード 1 で終わる。
+// tokens は、ホスト → そのホストにログインしたトークン。本物の gh と同じく、`gh auth token --hostname <ホスト>` に
+// そのホストのトークンを出し（--hostname がなければ github.com のもの）、ログインしていないホストなら終了コード 1 で終わる。
+// トークンが空のホストには、何も出さずに終了コード 0 で終わる。
 // ほかの引数で呼ばれたら、終了コード 2 で終わる。呼ばれた引数は、ディレクトリの calls.log に 1 行ずつ書く。
-func fakeGH(t *testing.T, token string) string {
+func fakeGH(t *testing.T, tokens map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	log := filepath.Join(dir, "calls.log")
-	answer := fmt.Sprintf("echo '%s'\n  exit 0", token)
-	if token == "" {
-		answer = "echo 'no oauth token found for github.com' >&2\n  exit 1"
+	var cases strings.Builder
+	for host, token := range tokens {
+		fmt.Fprintf(&cases, "    '%s') printf '%%s' '%s'; [ -n '%s' ] && echo; exit 0 ;;\n", host, token, token)
 	}
 	script := fmt.Sprintf(`#!/bin/sh
 echo "$*" >> '%s'
 if [ "$1" = "auth" ] && [ "$2" = "token" ]; then
-  %s
+  host=github.com
+  if [ "$3" = "--hostname" ]; then
+    host="$4"
+  fi
+  case "$host" in
+%s  esac
+  echo "no oauth token found for $host" >&2
+  exit 1
 fi
 echo "偽の gh: 思っていない引数: $*" >&2
 exit 2
-`, log, answer)
-	if err := os.WriteFile(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
+`, log, cases.String())
+	if err := writeFileForExec(filepath.Join(dir, "gh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return dir
+}
+
+// ghEnv は、base から GitHub のトークンとプロキシと PATH の環境変数を除き、偽の gh のディレクトリ ghDir を PATH の先頭に置いて、kv を足した環境を返す。
+// テストを動かす人の環境変数のトークンや本物の gh を、vanda に読ませないため
+func ghEnv(base []string, ghDir string, kv ...string) []string {
+	drop := []string{"GH_TOKEN=", "GITHUB_TOKEN=", "GH_ENTERPRISE_TOKEN=", "GITHUB_ENTERPRISE_TOKEN=", "GH_HOST=", "PATH=",
+		"HTTP_PROXY=", "http_proxy=", "HTTPS_PROXY=", "https_proxy=", "NO_PROXY=", "no_proxy="}
+	var env []string
+next:
+	for _, e := range base {
+		for _, d := range drop {
+			if strings.HasPrefix(e, d) {
+				continue next
+			}
+		}
+		env = append(env, e)
+	}
+	env = append(env, "PATH="+ghDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return append(env, kv...)
 }
 
 func fakeGHCalls(t *testing.T, dir string) []string {
@@ -200,7 +228,7 @@ func fakeGet(t *testing.T, url, auth string) (int, map[string]any, error) {
 	return resp.StatusCode, v, nil
 }
 
-func Test偽のストーリーの置き場所は正しい鍵でだけIssueを返し誤りをGitHubと同じ形で返す(t *testing.T) {
+func Test偽のストーリーストアは正しいトークンでだけIssueを返し誤りをGitHubと同じ形で返す(t *testing.T) {
 	t.Parallel()
 	f := newFakeIssues(t)
 	f.setIssue("owner/app", 24, "タスクの ID", fakeIssueBodyWithAttachments)
@@ -214,7 +242,7 @@ func Test偽のストーリーの置き場所は正しい鍵でだけIssueを返
 	}
 	for _, auth := range []string{"", "Bearer wrong", "Bearer " + f.Token + "x"} {
 		if code, v, err := fakeGet(t, url, auth); err != nil || code != 401 || v["message"] != "Bad credentials" {
-			t.Errorf("鍵 %q: code %d, %v, %v", auth, code, v, err)
+			t.Errorf("トークン %q: code %d, %v, %v", auth, code, v, err)
 		}
 	}
 	for _, u := range []string{f.URL + "/repos/owner/app/issues/25", f.URL + "/repos/owner/other/issues/24"} {
@@ -241,26 +269,45 @@ func Test偽のストーリーの置き場所は正しい鍵でだけIssueを返
 	}
 }
 
-func Test偽のghはauth_tokenに鍵を出しログインしていなければ失敗する(t *testing.T) {
+func Test偽のghはauth_tokenにhostnameのホストのトークンを出しログインしていないホストなら失敗する(t *testing.T) {
 	t.Parallel()
-	dir := fakeGH(t, "gho_abc")
-	out, err := exec.Command(filepath.Join(dir, "gh"), "auth", "token").Output()
-	if err != nil || string(out) != "gho_abc\n" {
-		t.Errorf("out %q, err %v", out, err)
+	dir := fakeGH(t, map[string]string{"github.com": "gho_abc", "ghe.example.com": "ghe_xyz", "empty.example.com": ""})
+	gh := filepath.Join(dir, "gh")
+	for _, c := range []struct {
+		args []string
+		out  string
+	}{
+		{[]string{"auth", "token"}, "gho_abc\n"},
+		{[]string{"auth", "token", "--hostname", "github.com"}, "gho_abc\n"},
+		{[]string{"auth", "token", "--hostname", "ghe.example.com"}, "ghe_xyz\n"},
+		{[]string{"auth", "token", "--hostname", "empty.example.com"}, ""},
+	} {
+		if out, err := exec.Command(gh, c.args...).Output(); err != nil || string(out) != c.out {
+			t.Errorf("%v: out %q, err %v（思ったもの %q）", c.args, out, err, c.out)
+		}
 	}
-	if err := exec.Command(filepath.Join(dir, "gh"), "issue", "comment", "24").Run(); err == nil {
+	if err := exec.Command(gh, "issue", "comment", "24").Run(); err == nil {
 		t.Errorf("思っていない引数で成功した")
 	}
-	if calls := fakeGHCalls(t, dir); len(calls) != 2 || calls[0] != "auth token" || calls[1] != "issue comment 24" {
+	want := []string{"auth token", "auth token --hostname github.com", "auth token --hostname ghe.example.com", "auth token --hostname empty.example.com", "issue comment 24"}
+	if calls := fakeGHCalls(t, dir); strings.Join(calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("呼ばれた引数の記録: %q", calls)
 	}
 
-	none := fakeGH(t, "")
-	cmd := exec.Command(filepath.Join(none, "gh"), "auth", "token")
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	var exitErr *exec.ExitError
-	if err := cmd.Run(); !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(stderr.String(), "no oauth token") {
-		t.Errorf("ログインしていない gh: err %v, stderr %q", err, stderr.String())
+	for _, c := range []struct {
+		name string
+		dir  string
+		args []string
+	}{
+		{"ログインしていないホスト", dir, []string{"auth", "token", "--hostname", "other.example.com"}},
+		{"どこにもログインしていない", fakeGH(t, nil), []string{"auth", "token"}},
+	} {
+		cmd := exec.Command(filepath.Join(c.dir, "gh"), c.args...)
+		var stdout, stderr strings.Builder
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		var exitErr *exec.ExitError
+		if err := cmd.Run(); !errors.As(err, &exitErr) || exitErr.ExitCode() != 1 || !strings.Contains(stderr.String(), "no oauth token") || stdout.String() != "" {
+			t.Errorf("%s: err %v, stdout %q, stderr %q", c.name, err, stdout.String(), stderr.String())
+		}
 	}
 }

@@ -4,15 +4,19 @@ package config
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/TadahiroYamamura/vanda/internal/diag"
 	"github.com/TadahiroYamamura/vanda/internal/glob"
+	"github.com/TadahiroYamamura/vanda/internal/repo"
 	"github.com/TadahiroYamamura/vanda/internal/tomlread"
 	"github.com/TadahiroYamamura/vanda/internal/version"
 )
@@ -25,8 +29,32 @@ const (
 	DefaultIDPattern  = "#[0-9]+"
 )
 
-// 組込みのアノテーションの読み取りのアダプタ
-var BuiltinAdapters = []string{"go", "txtar", "tla", "sql"}
+// 組み込みのアノテーションの読み取りのアダプタ
+var BuiltinAdapters = []string{"go", "txtar", "tla", "sql", "ts"}
+
+// EvidenceKinds は、[[annotation]] の types に書けるエビデンスのタイプ（書ける順）と、そのタイプのエビデンスとして
+// 揃っているとするアノテーションの種類。human-review はアノテーションで確かめず、proof はまだ扱えないので、書けない
+var EvidenceKinds = []struct{ Type, Kind string }{
+	{"model-check", "spec"},
+	{"cross-check", "evidence"},
+	{"random-check", "evidence"},
+	{"scenario-test", "evidence"},
+	{"unit-test", "evidence"},
+	{"interface-test", "evidence"},
+	{"concurrency-test", "evidence"},
+	{"guardrail", "evidence"},
+	{"sensor", "sensor"},
+}
+
+// EvidenceKind は、types に書けるタイプ typ のエビデンスとして揃っているとするアノテーションの種類を返す。書けないタイプなら空。
+func EvidenceKind(typ string) string {
+	for _, e := range EvidenceKinds {
+		if e.Type == typ {
+			return e.Kind
+		}
+	}
+	return ""
+}
 
 type Config struct {
 	Version    string
@@ -39,23 +67,23 @@ type Config struct {
 	Annotations       []AnnotationRule
 	Guardrails        []GuardrailRule
 	IDPattern         *regexp.Regexp
-	// IDFull は、ストーリーの ID 全体に当たるかを確かめる正規表現（id_pattern の前後を固定したもの）
+	// IDFull は、ストーリーの ID 全体にマッチするかを確かめる正規表現（id_pattern の前後を固定したもの）
 	IDFull *regexp.Regexp
 	Story  StoryStore
 	// GUIBase は、画面を開いたときのベースブランチ。書いていなければ空
 	GUIBase string
 }
 
-// StoryStore は、ストーリーの置き場所のアダプタ。Adapter が空で User が nil なら、置き場所につながない。
+// StoryStore は、ストーリーストアのアダプタ。Adapter が空で User が nil なら、ストーリーストアにつながない。
 type StoryStore struct {
-	// Adapter は、組込みのアダプタの名前（github）。.vanda/adapters/ のアダプタを使うなら空
+	// Adapter は、組み込みのアダプタの名前（github）。カスタムアダプタを使うなら空
 	Adapter    string
 	Repository string
 	APIURL     string
 	User       *UserAdapter
 }
 
-// Name は、設定の [story] の adapter に書いた名前。置き場所につながないなら空。
+// Name は、設定の [story] の adapter に書いた名前。ストーリーストアにつながないなら空。
 func (s StoryStore) Name() string {
 	if s.User != nil {
 		return s.User.Name
@@ -63,10 +91,10 @@ func (s StoryStore) Name() string {
 	return s.Adapter
 }
 
-// AdaptersDir は、組込みのほかのアダプタを置くディレクトリ（リポジトリの直下から）
+// AdaptersDir は、組み込みのほかのアダプタを置くディレクトリ（リポジトリの直下から）
 const AdaptersDir = ".vanda/adapters"
 
-// UserAdapter は、.vanda/adapters/ の直下に置いたアダプタ。
+// UserAdapter は、カスタムアダプタ（.vanda/adapters/ の直下に置いたアダプタ）。
 type UserAdapter struct {
 	Name string
 	// Path は、実行するファイルの、リポジトリの直下からの場所。ファイルならそのもの、ディレクトリなら直下の run
@@ -85,11 +113,18 @@ type Layer struct {
 // AnnotationRule は、読むファイルのパターンと、使うアダプタ。Adapter が空で User が nil なら、アダプタが決まっていない。
 type AnnotationRule struct {
 	Paths []string
-	// Adapter は、組込みのアダプタの名前（go・txtar・tla・sql）。.vanda/adapters/ のアダプタを使うなら空
+	// Adapter は、組み込みのアダプタの名前（go・txtar・tla・sql）。カスタムアダプタを使うなら空
 	Adapter string
 	User    *UserAdapter
+	// Types は、このパターンで読んだアノテーションが満たすエビデンスのタイプ
+	Types []string
+	// Timeout は、カスタムアダプタを、1 つのファイルについて待つ長さ
+	Timeout time.Duration
 	Line    int
 }
+
+// DefaultAdapterTimeout は、[[annotation]] の timeout を省いたときに、カスタムアダプタを待つ長さ
+const DefaultAdapterTimeout = 20 * time.Second
 
 type GuardrailRule struct {
 	Adapter string
@@ -115,13 +150,25 @@ func Load(root string) (*Config, diag.Errors) {
 	return cfg, errs
 }
 
-// LoadAllowingMissingAdapters は、Load と同じく読み、確かめる。ただし、名前のアダプタが組込みにも .vanda/adapters/ にもないことは
+// LoadAllowingMissingAdapters は、Load と同じく読み、確かめる。ただし、名前のアダプタが組み込みにも .vanda/adapters/ にもないことは
 // 誤りにせず、その名前を missing に返す（.vanda/ を作った直後で、アダプタをまだ置いていないときに使う）。
 func LoadAllowingMissingAdapters(root string) (cfg *Config, missing []string, errs diag.Errors) {
 	return load(&loader{root: root, allowMissing: true})
 }
 
+// LoadCommitted は、Load と同じく読み、確かめる。ただし、.vanda/config.toml はコミット t の中身を読む
+// （チェックと画面は、コミットした中身だけを読むため。カスタムアダプタは、作業ツリーのものを動かす）。
+func LoadCommitted(root string, t *repo.Tree) (*Config, diag.Errors) {
+	if !t.Has(File) {
+		return nil, diag.Errors{{File: File, What: "HEAD のコミットにファイルがありません（コミットしていない設定は読みません）", Fix: File + " をコミットしてください"}}
+	}
+	cfg, _, errs := load(&loader{root: root, read: t.Read})
+	return cfg, errs
+}
+
 type loader struct {
+	// read は、設定のファイルを読む。nil なら作業ツリーを読む
+	read         tomlread.Reader
 	root         string
 	allowMissing bool
 	missing      []string
@@ -129,7 +176,11 @@ type loader struct {
 
 func load(l *loader) (*Config, []string, diag.Errors) {
 	var errs []diag.Error
-	doc := tomlread.Load(l.root, File, &errs)
+	read := l.read
+	if read == nil {
+		read = tomlread.OSReader(l.root)
+	}
+	doc := tomlread.LoadWith(read, File, &errs)
 	if doc == nil {
 		return nil, nil, errs
 	}
@@ -156,13 +207,16 @@ func parse(l *loader, top *tomlread.Table) *Config {
 	seen := map[string]bool{}
 	for _, t := range layers {
 		var l Layer
-		l.ID, _ = t.Str("id", true)
-		if l.ID != "" {
-			t.Label = `layer "` + l.ID + `"`
+		var hasID bool
+		l.ID, hasID = t.Str("id", true)
+		if hasID {
+			if l.ID != "" {
+				t.Label = `layer "` + l.ID + `"`
+			}
 			if !IsID(l.ID) {
 				t.ErrAt("id", "レイヤーの ID "+quote(l.ID)+" が決まった形ではありません", "英小文字で始め、英小文字・数字をハイフンでつないだ形（例: model、db）にしてください")
 			} else if seen[l.ID] {
-				t.ErrAt("id", "レイヤーの ID "+quote(l.ID)+" がほかのレイヤーと重なっています", "別の ID にしてください")
+				t.ErrAt("id", "レイヤーの ID "+quote(l.ID)+" がほかのレイヤーと重複しています", "別の ID にしてください")
 			}
 			seen[l.ID] = true
 		}
@@ -177,7 +231,21 @@ func parse(l *loader, top *tomlread.Table) *Config {
 		r := AnnotationRule{Line: t.Line("")}
 		r.Paths = patterns(t, "paths", "")
 		r.Adapter, r.User = adapterOf(l, t, BuiltinAdapters, "adapter を "+strings.Join(BuiltinAdapters, "・")+" のどれかにするか")
-		t.Unknown("paths, adapter, args")
+		r.Types = evidenceTypes(t)
+		r.Timeout = DefaultAdapterTimeout
+		if n, ok := t.Int("timeout", false); ok {
+			switch {
+			case r.User == nil && r.Adapter != "":
+				t.ErrAt("timeout", "timeout は、カスタムアダプタのときだけ書けます（"+quote(r.Adapter)+" は組み込みのアダプタです）", "timeout を消してください")
+			case r.User == nil:
+				t.ErrAt("timeout", "timeout は、カスタムアダプタのときだけ書けます（adapter がありません）", "adapter にカスタムアダプタの名前を書くか、timeout を消してください")
+			case n < 1:
+				t.ErrAt("timeout", fmt.Sprintf("timeout が %d です", n), "timeout には 1 以上の整数（秒）を書いてください")
+			default:
+				r.Timeout = time.Duration(n) * time.Second
+			}
+		}
+		t.Unknown("paths, adapter, args, types, timeout")
 		cfg.Annotations = append(cfg.Annotations, r)
 	}
 
@@ -186,7 +254,7 @@ func parse(l *loader, top *tomlread.Table) *Config {
 		var g GuardrailRule
 		if a, ok := t.Str("adapter", true); ok {
 			if a != "file" {
-				t.ErrAt("adapter", "ガードレールの定義の取り出しのアダプタ "+quote(a)+" は組込みにありません", `adapter = "file" にしてください（今は、ファイルを読むだけのアダプタしかありません）`)
+				t.ErrAt("adapter", "ガードレールの定義の取り出しのアダプタ "+quote(a)+" は組み込みにありません", `adapter = "file" にしてください（今は、ファイルを読むだけのアダプタしかありません）`)
 			}
 			g.Adapter = a
 		}
@@ -206,7 +274,7 @@ func parse(l *loader, top *tomlread.Table) *Config {
 			if err != nil {
 				story.ErrAt("id_pattern", "id_pattern を正規表現として読めません（"+err.Error()+"）", "Go の正規表現（RE2）の書き方で直してください")
 			} else if re.MatchString("") {
-				story.ErrAt("id_pattern", "id_pattern が空の文字列に当たります", "ストーリーの ID 全体に当たる正規表現（例: #[0-9]+）にしてください")
+				story.ErrAt("id_pattern", "id_pattern が空の文字列にマッチします", "ストーリーの ID 全体にマッチする正規表現（例: #[0-9]+）にしてください")
 			} else {
 				cfg.IDPattern = re
 			}
@@ -221,7 +289,7 @@ func parse(l *loader, top *tomlread.Table) *Config {
 
 	if cfg.IDPattern != nil {
 		if re, err := regexp.Compile(`^(?:` + cfg.IDPattern.String() + `)$`); err != nil {
-			top.ErrAt("", "ストーリーの ID の書き方を、ID 全体に当たる形にできません（"+err.Error()+"）", "id_pattern を直してください")
+			top.ErrAt("", "ストーリーの ID の書き方を、ID 全体にマッチする形にできません（"+err.Error()+"）", "id_pattern を直してください")
 		} else {
 			cfg.IDFull = re
 		}
@@ -247,19 +315,49 @@ func isRepository(s string) bool {
 	return ok && valid(owner) && valid(name)
 }
 
-// adapterOf は、表の adapter と args を読み、使うアダプタを決める。.vanda/adapters/ に同じ名前のアダプタがあれば、
-// 組込みのアダプタ（builtins）より先に使う。fix は、名前のアダプタがどこにもないときの直し方の前半。
+// evidenceTypes は、[[annotation]] の types を読む。
+func evidenceTypes(t *tomlread.Table) []string {
+	types, ok := t.Strs("types", true)
+	if !ok {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, typ := range types {
+		switch {
+		case EvidenceKind(typ) == "":
+			names := make([]string, len(EvidenceKinds))
+			for i, e := range EvidenceKinds {
+				names[i] = e.Type
+			}
+			why := "決まったタイプではありません"
+			switch typ {
+			case "human-review":
+				why = "アノテーションで確かめないタイプなので、書けません"
+			case "proof":
+				why = "まだ扱えないタイプなので、書けません"
+			}
+			t.ErrAt("types", "types の "+quote(typ)+" は、"+why, "types には "+strings.Join(names, "・")+" のどれかを書いてください")
+		case seen[typ]:
+			t.ErrAt("types", "types に "+quote(typ)+" が 2 つ以上あります", "1 つにしてください")
+		}
+		seen[typ] = true
+	}
+	return types
+}
+
+// adapterOf は、表の adapter と args を読み、使うアダプタを決める。同じ名前のカスタムアダプタがあれば、
+// 組み込みのアダプタ（builtins）より先に使う。fix は、名前のアダプタがどこにもないときの直し方の前半。
 func adapterOf(l *loader, t *tomlread.Table, builtins []string, fix string) (string, *UserAdapter) {
 	name, hasAdapter := t.Str("adapter", false)
 	args, hasArgs := t.Strs("args", false)
 	if !hasAdapter {
 		if hasArgs {
-			t.ErrAt("args", "args は、.vanda/adapters/ のアダプタのときだけ書けます", "adapter に .vanda/adapters/ のアダプタの名前を書くか、args を消してください")
+			t.ErrAt("args", "args は、カスタムアダプタのときだけ書けます", "adapter にカスタムアダプタの名前を書くか、args を消してください")
 		}
 		return "", nil
 	}
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		t.ErrAt("adapter", "アダプタの名前 "+quote(name)+" が誤っています（空の名前、/ か \\ を含む名前、. と .. は使えません）", "組込みのアダプタの名前か、.vanda/adapters/ の直下のファイルかディレクトリの名前を書いてください")
+		t.ErrAt("adapter", "アダプタの名前 "+quote(name)+" が誤っています（空の名前、/ か \\ を含む名前、. と .. は使えません）", "組み込みのアダプタの名前か、.vanda/adapters/ の直下のファイルかディレクトリの名前を書いてください")
 		return "", nil
 	}
 	rel := AdaptersDir + "/" + name
@@ -279,23 +377,23 @@ func adapterOf(l *loader, t *tomlread.Table, builtins []string, fix string) (str
 			l.missing = append(l.missing, name)
 			return "", &UserAdapter{Name: name, Path: rel, Args: args}
 		}
-		t.ErrAt("adapter", "アダプタ "+quote(name)+" は、組込みにも "+AdaptersDir+"/ にもありません", fix+"、"+rel+" にアダプタを置いてください")
+		t.ErrAt("adapter", "アダプタ "+quote(name)+" は、組み込みにも "+AdaptersDir+"/ にもありません", fix+"、"+rel+" にカスタムアダプタを置いてください")
 		return "", nil
 	}
 	if hasArgs {
-		t.ErrAt("args", "args は、.vanda/adapters/ のアダプタのときだけ書けます（"+quote(name)+" は組込みのアダプタです）", "args を消してください")
+		t.ErrAt("args", "args は、カスタムアダプタのときだけ書けます（"+quote(name)+" は組み込みのアダプタです）", "args を消してください")
 	}
 	return name, nil
 }
 
-// AdapterError は、.vanda/adapters/ のアダプタを動かせない理由（What）と直し方（Fix）。どちらも「。」で終えない。
+// AdapterError は、カスタムアダプタを動かせない理由（What）と直し方（Fix）。どちらも「。」で終えない。
 type AdapterError struct {
 	What, Fix string
 }
 
 func (e *AdapterError) Error() string { return e.What + "。" + e.Fix + "。" }
 
-// Check は、.vanda/adapters/ のアダプタがあって実行できるかを確かめる。
+// Check は、カスタムアダプタがあって実行できるかを確かめる。
 func (u *UserAdapter) Check(root string) *AdapterError {
 	info, err := os.Stat(filepath.Join(root, filepath.FromSlash(u.Path)))
 	switch {
@@ -308,15 +406,54 @@ func (u *UserAdapter) Check(root string) *AdapterError {
 	case info.Mode().Perm()&0o111 == 0:
 		return &AdapterError{u.Label() + "に、実行の権限がありません", "chmod +x " + u.Path + " で権限を付けてください"}
 	}
+	head, err := readHead(filepath.Join(root, filepath.FromSlash(u.Path)), 4)
+	if err != nil {
+		return &AdapterError{u.Label() + "を読めません（" + err.Error() + "）", u.Path + " を読めるようにしてください"}
+	}
+	if !runnableHead(head) {
+		return &AdapterError{u.Label() + "の 1 行目に、動かし方がありません", "1 行目に、動かし方（例: #!/usr/bin/env python3）を書いてください"}
+	}
 	return nil
 }
 
-// Label は、誤りの文で .vanda/adapters/ のアダプタを指す言い方。
-func (u *UserAdapter) Label() string {
-	return "アダプタ " + u.Name + "（" + u.Path + "）"
+// runnableHead は、ファイルの先頭のバイト列が、OS がそのまま動かせる形（#! の 1 行目か、実行の形式のファイル）かを返す。
+// 動かせなかった時に、OS の誤り（exec format error）をそのまま出すより、1 行目に動かし方がないと直し方の分かる形で知らせるため、先頭を見る
+func runnableHead(b []byte) bool {
+	magics := [][]byte{
+		[]byte("#!"),
+		{0x7f, 'E', 'L', 'F'},                                                                                  // ELF
+		{0xfe, 0xed, 0xfa, 0xce}, {0xfe, 0xed, 0xfa, 0xcf}, {0xce, 0xfa, 0xed, 0xfe}, {0xcf, 0xfa, 0xed, 0xfe}, // Mach-O
+		{0xca, 0xfe, 0xba, 0xbe}, // Mach-O（複数の CPU 向け）
+		[]byte("MZ"),             // Windows の実行の形式
+	}
+	for _, m := range magics {
+		if len(b) >= len(m) && string(b[:len(m)]) == string(m) {
+			return true
+		}
+	}
+	return false
 }
 
-// Cmd は、.vanda/adapters/ のアダプタを、リポジトリの根を作業のディレクトリにして動かすコマンドを作る。
+func readHead(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	buf := make([]byte, n)
+	k, err := f.Read(buf)
+	if err != nil && k == 0 && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return buf[:k], nil
+}
+
+// Label は、誤りの文でカスタムアダプタを指す言い方。
+func (u *UserAdapter) Label() string {
+	return "カスタムアダプタ " + u.Name + "（" + u.Path + "）"
+}
+
+// Cmd は、カスタムアダプタを、リポジトリのルートを作業ディレクトリにして動かすコマンドを作る。
 func (u *UserAdapter) Cmd(ctx context.Context, root string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, filepath.Join(root, filepath.FromSlash(u.Path)), u.Args...)
 	cmd.Dir = root
@@ -359,10 +496,10 @@ func parseStoryStore(l *loader, t *tomlread.Table, st *StoryStore) {
 		return
 	}
 	if hasRepo {
-		t.ErrAt("repository", "repository は、組込みの github のアダプタを使うときだけ書けます", `adapter = "github" を書くか、repository を消してください（.vanda/adapters/ に github という名前のアダプタがあれば、そちらを使います）`)
+		t.ErrAt("repository", "repository は、組み込みの github のアダプタを使うときだけ書けます", `adapter = "github" を書くか、repository を消してください（.vanda/adapters/ に github という名前のカスタムアダプタがあれば、そちらを使います）`)
 	}
 	if hasAPI {
-		t.ErrAt("api_url", "api_url は、組込みの github のアダプタを使うときだけ書けます", `adapter = "github" を書くか、api_url を消してください（.vanda/adapters/ に github という名前のアダプタがあれば、そちらを使います）`)
+		t.ErrAt("api_url", "api_url は、組み込みの github のアダプタを使うときだけ書けます", `adapter = "github" を書くか、api_url を消してください（.vanda/adapters/ に github という名前のカスタムアダプタがあれば、そちらを使います）`)
 	}
 }
 
@@ -374,14 +511,14 @@ func checkVersion(top *tomlread.Table, v string) {
 	}
 	cur, err := version.Parse(version.Current)
 	if err != nil {
-		top.ErrAt("version", "動いている vanda の版 "+quote(version.Current)+" を読めません", "vanda の不具合です。開発者に知らせてください")
+		top.ErrAt("version", "動いている vanda のバージョン "+quote(version.Current)+" を読めません", "vanda の不具合です。開発者に知らせてください")
 		return
 	}
 	switch c := version.Compare(cur, want); {
 	case c < 0:
-		top.ErrAt("version", "動いている vanda（"+version.Current+"）が、設定の版（"+v+"）より古いです", "vanda を "+v+" に上げてください")
+		top.ErrAt("version", "動いている vanda（"+version.Current+"）が、設定のバージョン（"+v+"）より古いです", "vanda を "+v+" に上げてください")
 	case c > 0:
-		top.ErrAt("version", "動いている vanda（"+version.Current+"）が、設定の版（"+v+"）より新しいです", "vanda の移行のコマンドで、.vanda/ を "+version.Current+" の形に書き換えてください")
+		top.ErrAt("version", "動いている vanda（"+version.Current+"）が、設定のバージョン（"+v+"）より新しいです", ".vanda/ を、動いている vanda（"+version.Current+"）の形に書き換え、version を "+version.Current+" にしてください")
 	}
 }
 
@@ -398,7 +535,7 @@ func patterns(t *tomlread.Table, key, def string) []string {
 	}
 	for _, p := range ps {
 		if err := glob.Validate(p); err != nil {
-			t.ErrAt(key, "パターン "+quote(p)+" の書き方が誤っています", "リポジトリの直下からの / 区切りの場所で書いてください（* と ? と [] と、何段のディレクトリにも当たる ** が使えます）")
+			t.ErrAt(key, "パターン "+quote(p)+" の書き方が誤っています", "リポジトリの直下からの / 区切りの場所で書いてください（* と ? と [] と、何段のディレクトリにもマッチする ** が使えます）")
 		}
 	}
 	return ps

@@ -1,4 +1,4 @@
-// Package review は、ストーリーで追加・変更・削除されたものの一覧（RV-01）を作る。
+// Package review は、ストーリーで追加・変更・削除されたものと、変わっていなくても承認のチェックが通さないものの一覧（RV-01）を作る。
 package review
 
 import (
@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/TadahiroYamamura/vanda/internal/agreements"
 	"github.com/TadahiroYamamura/vanda/internal/config"
@@ -14,7 +13,7 @@ import (
 	"github.com/TadahiroYamamura/vanda/internal/snapshot"
 )
 
-// Error は、一覧を作れない理由と、API で返す HTTP の状態コード。
+// Error は、一覧を作れない理由と、API で返す HTTP のステータスコード。
 type Error struct {
 	Status  int
 	Message string
@@ -36,12 +35,14 @@ type Result struct {
 	Total     int     `json:"total"`
 	Entries   []Entry `json:"entries"`
 	Detached  []Entry `json:"detached"`
-	// BranchStories は、レビュー単位がブランチのとき、分かれた点より後のコミットのメッセージにあるストーリーの ID（名前の順）。ストーリーのときは nil
+	// BranchStories は、レビュー単位がブランチのとき、マージベースより後のコミットの Story: のトレーラーにあるストーリーの ID（名前の順）。ストーリーのときは nil
 	BranchStories []string `json:"branchStories"`
 	// StoryFrom は、story をどう決めたか。query（story= で名指しした）・branch（ブランチのコミットから 1 つに決まった）。決まっていなければ空
 	StoryFrom string `json:"storyFrom"`
 	// StoryChoice は、画面でストーリーをどう示すか（RV-13）。fixed（1 つに決まったので選ばせずに示す）・branch（ブランチのストーリーから選ばせる）・all（すべてのストーリーから選ばせる）
 	StoryChoice string `json:"storyChoice"`
+	// Refs は、entries と detached の中のセグメントが指すすべての ID の、指す先
+	Refs map[string]RefTarget `json:"refs"`
 }
 
 type Entry struct {
@@ -49,7 +50,6 @@ type Entry struct {
 	Kind              string      `json:"kind"`
 	ID                *string     `json:"id"`
 	Path              *string     `json:"path"`
-	OldPath           *string     `json:"oldPath"`
 	FileType          *string     `json:"fileType"`
 	Change            string      `json:"change"`
 	State             *string     `json:"state"`
@@ -61,6 +61,7 @@ type Entry struct {
 	Diff              any         `json:"diff"`
 	DetachedAgreement *Detached   `json:"detachedAgreement"`
 	Revoke            *Revocation `json:"revoke"`
+	Agree             *Agreeable  `json:"agree"`
 	OtherCommits      []CommitRef `json:"otherCommits"`
 
 	key string // 項目なら "<種類>:<ID>"、ファイルなら "path:<場所>"
@@ -95,6 +96,7 @@ type state struct {
 	h    *history
 	cur  *side
 	recs *agreements.Records
+	refs *refs
 }
 
 // Build は、一覧を作る。
@@ -112,7 +114,7 @@ func Build(o Options) (*Result, *Error) {
 		}
 		mb, err := repo.Git(o.Root, "merge-base", o.Base, "HEAD")
 		if err != nil {
-			return nil, &Error{Status: http.StatusBadRequest, Message: fmt.Sprintf("ベースブランチ %s から分かれた点が分かりません（%v）。", o.Base, err), Fix: "今のブランチと履歴のつながったブランチを選んでください。"}
+			return nil, &Error{Status: http.StatusBadRequest, Message: fmt.Sprintf("ベースブランチ %s とのマージベースが分かりません（%v）。", o.Base, err), Fix: "今のブランチと履歴のつながったブランチを選んでください。"}
 		}
 		mb = strings.TrimSpace(mb)
 		res.Base, res.MergeBase = &o.Base, &mb
@@ -166,6 +168,10 @@ func Build(o Options) (*Result, *Error) {
 	if err := checkCount(changes, entries); err != nil {
 		return nil, err
 	}
+	entries, err = s.addNotAgreed(entries)
+	if err != nil {
+		return nil, internalErr(err)
+	}
 	detached, err := s.detached(entries)
 	if err != nil {
 		return nil, internalErr(err)
@@ -180,6 +186,8 @@ func Build(o Options) (*Result, *Error) {
 	if err := s.setRevocations(detached, mbStr); err != nil {
 		return nil, internalErr(err)
 	}
+	s.setAgreeables(entries)
+	s.setAgreeables(detached)
 	s.order(entries)
 	for i := range entries {
 		n := i + 1
@@ -190,23 +198,27 @@ func Build(o Options) (*Result, *Error) {
 	}
 	res.Detached = detached
 	res.Total = len(entries)
+	res.Refs = s.refs.targets()
 	return res, nil
 }
 
+// loadCurrent は、今の中身として HEAD のコミットを読む（コミットしていない変更は、提出される保証がないので読まない）。
 func (s *state) loadCurrent() *Error {
-	snap, err := snapshot.Working(s.o.Root, s.o.Cfg)
+	tree, err := repo.HeadTree(s.o.Root)
 	if err != nil {
 		return internalErr(err)
 	}
+	snap := snapshot.Committed(tree, s.o.Cfg)
 	if snap.ListErrs != nil {
 		return &Error{Status: http.StatusInternalServerError, Message: fmt.Sprintf("約束リストに誤りがあるため、一覧を作れません（%d 件。最初の 1 件: %s）。", len(snap.ListErrs), snap.ListErrs[0].Error()), Fix: "vanda check の promise-list-shape で誤りを確かめて、直してください。"}
 	}
-	recs, rerrs := agreements.Load(s.o.Root, snap.Files, s.o.Cfg.Agreements, s.o.Cfg.AgreementsDefault)
+	recs, rerrs := agreements.LoadWith(tree.Read, snap.Files, s.o.Cfg.Agreements)
 	if rerrs != nil {
-		return &Error{Status: http.StatusInternalServerError, Message: fmt.Sprintf("合意の記録に誤りがあるため、一覧を作れません（%d 件。最初の 1 件: %s）。", len(rerrs), rerrs[0].Error()), Fix: "vanda check の agreement-targets で誤りを確かめて、直してください。"}
+		return &Error{Status: http.StatusInternalServerError, Message: fmt.Sprintf("承認の記録に誤りがあるため、一覧を作れません（%d 件。最初の 1 件: %s）。", len(rerrs), rerrs[0].Error()), Fix: "vanda check の agreement-targets で誤りを確かめて、直してください。"}
 	}
 	s.cur = newSide(snap)
 	s.recs = recs
+	s.refs = newRefs(s.cur)
 	return nil
 }
 
@@ -217,13 +229,12 @@ func (s *state) checkStory(id string) *Error {
 	return nil
 }
 
-// branchStory は、レビュー単位がブランチのときのストーリーを、vanda check と同じく決める。渡されていればそれを、なければ分かれた点より後のコミットのメッセージにある ID が 1 つのときだけそれを使う。
+// branchStory は、レビュー単位がブランチのときのストーリーを、vanda check と同じく決める。渡されていればそれを、なければマージベースより後のコミットの Story: のトレーラーにある ID が 1 つのときだけそれを使う。
 func (s *state) branchStory(mb string) (string, []string, *Error) {
-	msgs, err := repo.Git(s.o.Root, "log", "--format=%B", mb+"..HEAD")
+	ids, err := storyIDsIn(s.o.Root, s.o.Cfg, mb+"..HEAD")
 	if err != nil {
 		return "", nil, internalErr(fmt.Errorf("コミットのメッセージを読めません（%v）", err))
 	}
-	ids := storyIDs(s.o.Cfg, msgs)
 	sort.Strings(ids)
 	if s.o.Story != "" {
 		return s.o.Story, ids, s.checkStory(s.o.Story)
@@ -249,7 +260,7 @@ func storyChoice(view, named string, branch []string) string {
 	return "all"
 }
 
-// rawChange は、比べる元と今で中身の違う鍵 1 つ。before はその鍵の比べる元の時点。
+// rawChange は、比べる元と今で中身の違うキー 1 つ。before はそのキーの比べる元の時点。
 type rawChange struct {
 	key    string
 	before *side
@@ -294,14 +305,21 @@ func (s *state) diffAll(before *side) ([]rawChange, error) {
 	return out, nil
 }
 
-// diffStory は、鍵ごとに、ストーリーの ID を持つコミットのうちその鍵を変えた最初のコミットの親の中身と、今の中身を比べる（レビュー単位がストーリー）。
+// diffStory は、キーごとに、ストーリーの ID を持つコミットのうちそのキーを変えた最初のコミットの親の中身と、今の中身を比べる（レビュー単位がストーリー）。
 func (s *state) diffStory() ([]rawChange, error) {
 	commits, err := s.h.loadCommits()
 	if err != nil {
 		return nil, err
 	}
-	first := map[string]int{} // 鍵から、最初に変えたコミットの番号へ
+	first := map[string]int{} // キーから、最初に変えたコミットの番号へ
 	var keys []string
+	var mine, others []commit
+	for _, c := range commits {
+		if hasStory(c, s.o.Story) {
+			mine = append(mine, c)
+		}
+	}
+	s.h.prefetch(mine)
 	for i, c := range commits {
 		if !hasStory(c, s.o.Story) {
 			continue
@@ -338,6 +356,13 @@ func (s *state) diffStory() ([]rawChange, error) {
 			continue
 		}
 		rc := rawChange{key: k, before: before, others: []CommitRef{}}
+		others = others[:0]
+		for _, c := range commits[i+1:] {
+			if !hasStory(c, s.o.Story) {
+				others = append(others, c)
+			}
+		}
+		s.h.prefetch(others)
 		for _, c := range commits[i+1:] {
 			if hasStory(c, s.o.Story) {
 				continue
@@ -374,17 +399,29 @@ func sortedKeys(cs *changeSet) []string {
 	return out
 }
 
-var kindName = map[string]string{"term": "用語", "feature": "機能", "claim": "約束", "file": "ファイル"}
+var kindName = map[string]string{"term": "用語", "feature": "機能", "spec": "仕様", "property": "性質", "truth": "前提", "file": "ファイル"}
 
-// entries は、違う鍵を一覧の 1 件ずつにする。中身が同じで場所だけが変わったファイルは、名前の変更の 1 件にまとめる。
+// itemKinds は、約束リストの項目の種類（承認の記録と API の kind の値）。API の誤りの文に、この順で出す
+var itemKinds = []string{"spec", "term", "feature", "property", "truth"}
+
+func isItemKind(kind string) bool {
+	for _, k := range itemKinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// kindsFix は、kind が決まった値でないときの、直し方の文。
+func kindsFix() string {
+	return "kind を " + strings.Join(itemKinds, "・") + "・file のどれかにしてください。"
+}
+
+// entries は、違うキーを一覧の 1 件ずつにする。中身が同じで場所だけが変わったファイルも、まとめずに、古い場所の削除と新しい場所の追加の 2 件にする
+// （ファイルは場所で見分け、どちらの場所にも承認が要るため）。
 func (s *state) entries(changes []rawChange) ([]Entry, error) {
 	var out []Entry
-	type fileSide struct {
-		rc   rawChange
-		path string
-		fp   string
-	}
-	var deleted, added []fileSide
 	for _, rc := range changes {
 		path, isFile := strings.CutPrefix(rc.key, "path:")
 		if !isFile {
@@ -393,83 +430,20 @@ func (s *state) entries(changes []rawChange) ([]Entry, error) {
 		}
 		_, inBefore := rc.before.types[path]
 		_, inAfter := s.cur.types[path]
+		change := "modified"
 		switch {
 		case inBefore && !inAfter:
-			fp, err := rc.before.fileFP(path)
-			if err != nil {
-				return nil, err
-			}
-			deleted = append(deleted, fileSide{rc, path, fp})
+			change = "deleted"
 		case !inBefore && inAfter:
-			fp, err := s.cur.fileFP(path)
-			if err != nil {
-				return nil, err
-			}
-			added = append(added, fileSide{rc, path, fp})
-		default:
-			e, err := s.fileEntry(rc, path, path, "modified")
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, e)
+			change = "added"
 		}
-	}
-	used := map[int]bool{}
-	for _, a := range added {
-		pair := -1
-		for i, d := range deleted {
-			if !used[i] && d.fp == a.fp {
-				pair = i
-				break
-			}
-		}
-		rc, change, old := a.rc, "added", ""
-		if pair >= 0 {
-			used[pair] = true
-			d := deleted[pair]
-			// 比べる元は、前の場所の比べる元の時点（レビュー単位がストーリーでは、場所ごとに時点が違う）
-			rc = rawChange{key: a.rc.key, before: d.rc.before, others: s.mergeCommits(d.rc.others, a.rc.others)}
-			change, old = "renamed", d.path
-		}
-		e, err := s.fileEntry(rc, a.path, old, change)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	for i, d := range deleted {
-		if used[i] {
-			continue
-		}
-		e, err := s.fileEntry(d.rc, d.path, d.path, "deleted")
+		e, err := s.fileEntry(rc, path, change)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, e)
 	}
 	return out, nil
-}
-
-// mergeCommits は、2 つのコミットの並びを、重ねずに、履歴の古い順にまとめる。
-// 名前の変更では、前の場所と今の場所のどちらかを変えたコミットを、どちらも示す（見落とすより、多めに示すほうを選んだ）。
-func (s *state) mergeCommits(a, b []CommitRef) []CommitRef {
-	if a == nil && b == nil {
-		return nil
-	}
-	order := map[string]int{}
-	for i, c := range s.h.commits {
-		order[c.Hash] = i
-	}
-	seen := map[string]bool{}
-	out := []CommitRef{}
-	for _, c := range append(append([]CommitRef{}, a...), b...) {
-		if !seen[c.Commit] {
-			seen[c.Commit] = true
-			out = append(out, c)
-		}
-	}
-	sort.SliceStable(out, func(i, j int) bool { return order[out[i].Commit] < order[out[j].Commit] })
-	return out
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -491,11 +465,13 @@ func (s *state) itemEntry(rc rawChange) Entry {
 		e.Change = "modified"
 	}
 	if inBefore {
-		e.Before = Content(be)
+		e.Before = Content(be, s.refs, rc.before)
 	}
 	if inAfter {
-		e.After = Content(ae)
+		e.After = Content(ae, s.refs, rc.before)
 		s.itemState(&e, ae)
+	} else {
+		e.State = ptr(stateName(s.recs.DeletionAgreed(ref.Kind, ref.ID)))
 	}
 	if inBefore && inAfter {
 		e.Diff = itemDiff(e.Before, e.After)
@@ -511,7 +487,7 @@ func others(rc rawChange) []CommitRef {
 	return rc.others
 }
 
-// itemState は、今の項目の、合意の状態・指紋・フラグを埋める。
+// itemState は、今の項目の、承認の状態・フィンガープリント・フラグを埋める。
 func (s *state) itemState(e *Entry, cur snapshot.Entry) {
 	fp := s.cur.itemFP[cur.Key()]
 	if fp != "" {
@@ -519,7 +495,7 @@ func (s *state) itemState(e *Entry, cur snapshot.Entry) {
 	}
 	agreed := fp != "" && s.recs.Agreed(cur.Kind, cur.ID, fp)
 	e.State = ptr(stateName(agreed))
-	if c := cur.Claim; c != nil {
+	if c := cur.Spec; c != nil {
 		for _, f := range c.Flags {
 			if f == "ai-proposal" {
 				e.Flags = append(e.Flags, "ai-proposal")
@@ -532,7 +508,7 @@ func (s *state) itemState(e *Entry, cur snapshot.Entry) {
 	}
 	if !agreed {
 		for _, a := range s.recs.Agreements {
-			if a.Kind == cur.Kind && a.Key == cur.ID {
+			if a.Kind == cur.Kind && a.Key == cur.ID && !a.Deleted {
 				e.Flags = append(e.Flags, "changed-since-agreement")
 				break
 			}
@@ -547,22 +523,21 @@ func stateName(agreed bool) string {
 	return "proposed"
 }
 
-// fileEntry は、ファイルの 1 件を作る。path は今の場所（削除なら前の場所）、old は比べる元の場所。
-func (s *state) fileEntry(rc rawChange, path, old, change string) (Entry, error) {
+// fileEntry は、ファイルの 1 件を作る。path は今の場所（削除なら前の場所）。
+func (s *state) fileEntry(rc rawChange, path, change string) (Entry, error) {
 	e := Entry{Kind: "file", Path: ptr(path), Change: change, Flags: []string{}, Group: "files", OtherCommits: others(rc), key: "path:" + path}
-	if change == "renamed" {
-		e.OldPath = ptr(old)
-	}
 	if change != "added" {
-		b, err := rc.before.text(old)
+		b, err := rc.before.text(path)
 		if err != nil {
 			return e, err
 		}
 		e.Before = FileContent{Text: string(b)}
-		e.FileType = ptr(rc.before.types[old])
+		e.FileType = ptr(rc.before.types[path])
 	}
-	if change != "deleted" {
-		if err := s.fileState(&e, path, old); err != nil {
+	if change == "deleted" {
+		e.State = ptr(stateName(s.recs.DeletionAgreed("file", path)))
+	} else {
+		if err := s.fileState(&e, path); err != nil {
 			return e, err
 		}
 	}
@@ -574,7 +549,7 @@ func (s *state) fileEntry(rc rawChange, path, old, change string) (Entry, error)
 	return e, nil
 }
 
-func (s *state) fileState(e *Entry, path, old string) error {
+func (s *state) fileState(e *Entry, path string) error {
 	b, err := s.cur.text(path)
 	if err != nil {
 		return err
@@ -583,11 +558,11 @@ func (s *state) fileState(e *Entry, path, old string) error {
 	e.FileType = ptr(s.cur.types[path])
 	fp := agreements.FileFingerprint(b)
 	e.Fingerprint = ptr(fp)
-	agreed := s.recs.Agreed("file", fp, fp)
+	agreed := s.recs.Agreed("file", path, fp)
 	e.State = ptr(stateName(agreed))
 	if !agreed {
 		for _, a := range s.recs.Agreements {
-			if a.Kind == "file" && (a.Path == path || a.Path == old) {
+			if a.Kind == "file" && a.Path == path && !a.Deleted {
 				e.Flags = append(e.Flags, "changed-since-agreement")
 				break
 			}
@@ -597,16 +572,24 @@ func (s *state) fileState(e *Entry, path, old string) error {
 }
 
 func (s *state) group(e snapshot.Entry) string {
-	if e.Claim != nil && len(e.Claim.Layers) > 0 {
-		return "layer:" + e.Claim.Layers[0]
+	if e.Spec != nil && len(e.Spec.Layers) > 0 {
+		return "layer:" + e.Spec.Layers[0]
 	}
-	if e.Claim != nil {
+	if e.Spec != nil {
 		return "layer:"
 	}
-	return "terms-features"
+	switch e.Kind {
+	case "property":
+		return "properties"
+	case "truth":
+		return "truths"
+	case "feature":
+		return "features"
+	}
+	return "terms"
 }
 
-// order は、まとまりの順（設定のレイヤーの順の約束、用語と機能、ファイル）、同じまとまりの中は ID か場所の順に並べる。
+// order は、まとまりの順（前提、用語、性質、機能、設定のレイヤーの順の仕様、ファイル）、同じまとまりの中は ID か場所の順に並べる。
 func (s *state) order(es []Entry) {
 	rank := map[string]int{}
 	for i, l := range s.o.Cfg.Layers {
@@ -614,16 +597,22 @@ func (s *state) order(es []Entry) {
 	}
 	groupRank := func(g string) (int, string) {
 		switch {
-		case g == "terms-features":
+		case g == "truths":
+			return 0, ""
+		case g == "terms":
+			return 1, ""
+		case g == "properties":
 			return 2, ""
-		case g == "files":
+		case g == "features":
 			return 3, ""
+		case g == "files":
+			return 6, ""
 		}
 		if r, ok := rank[g]; ok {
-			return 0, fmt.Sprintf("%08d", r)
+			return 4, fmt.Sprintf("%08d", r)
 		}
-		// 設定にないレイヤーの約束は、約束リストの形の審査で誤りになる。設定のレイヤーの後に、名前の順で置く
-		return 1, g
+		// 設定にないレイヤーの仕様は、約束リストの形のチェックで誤りになる。設定のレイヤーの後に、名前の順で置く
+		return 5, g
 	}
 	name := func(e Entry) string {
 		if e.ID != nil {
@@ -644,51 +633,32 @@ func (s *state) order(es []Entry) {
 	})
 }
 
-// checkCount は、一覧の数が、違う鍵の数から名前の変更の数を引いたものに合うかを確かめる。
-func checkCount(changes []rawChange, es []Entry) *Error {
-	renamed := 0
-	seen := map[string]bool{}
-	for _, e := range es {
-		if seen[e.key] {
-			return &Error{Status: http.StatusInternalServerError, Message: "一覧に同じもの（" + e.key + "）が 2 度出ています。", Fix: "vanda の不具合です。開発者に知らせてください。"}
-		}
-		seen[e.key] = true
-		if e.Change == "renamed" {
-			renamed++
-		}
-	}
-	if want := len(changes) - renamed; len(es) != want {
-		return &Error{Status: http.StatusInternalServerError, Message: fmt.Sprintf("一覧の数（%d）と差分の数（%d）が合いません。", len(es), want), Fix: "vanda の不具合です。開発者に知らせてください。"}
-	}
-	return nil
-}
-
-// detached は、ストーリーの外れた合意（RV-14）を探す。一覧にあるものはその件に印を付け、ないものを返す。
+// detached は、ストーリーの失効した承認（RV-14）を探す。一覧にあるものはその件にマークを付け、ないものを返す。
 func (s *state) detached(es []Entry) ([]Entry, error) {
 	out := []Entry{}
 	story := s.o.Story
 	if story == "" {
 		return out, nil
 	}
-	// 鍵ごとの、そのストーリーの最後の合意の日時
-	last := map[string]time.Time{}
+	// キーごとの、そのストーリーの中身への承認の記録
+	recs := map[string][]*agreements.Agreement{}
 	var keys []string
 	for _, a := range s.recs.Agreements {
-		if a.Story != story {
+		// 消したことにだけ承認したものを足し直しても、失効した承認にしない（中身を承認したことがないため）
+		if a.Story != story || a.Deleted {
 			continue
 		}
 		k := a.Kind + ":" + a.Key
 		if a.Kind == "file" {
 			k = "path:" + a.Path
 		}
-		if t, ok := last[k]; !ok || a.AgreedAt.After(t) {
-			if !ok {
-				keys = append(keys, k)
-			}
-			last[k] = a.AgreedAt
+		if _, ok := recs[k]; !ok {
+			keys = append(keys, k)
 		}
+		recs[k] = append(recs[k], a)
 	}
 	sort.Strings(keys)
+	var written map[*agreements.Agreement]string // 記録から、それを書き足したコミットへ。失効した承認があるときだけ探す
 	index := map[string]int{}
 	for i, e := range es {
 		index[e.key] = i
@@ -703,20 +673,30 @@ func (s *state) detached(es []Entry) ([]Entry, error) {
 			if fp, err = s.cur.fileFP(f); err != nil {
 				return nil, err
 			}
-			if s.recs.AgreedBy("file", fp, fp, story) {
+			if s.recs.AgreedBy("file", f, fp, story) {
 				continue
 			}
 		} else {
 			cur, ok := s.cur.items[k]
 			if !ok {
-				continue // 消した項目は、合意の記録の指す先の審査で出す
+				continue // 消した項目は、承認の記録の指す先のチェックで出す
 			}
 			fp = s.cur.itemFP[k]
 			if fp != "" && s.recs.AgreedBy(cur.Kind, cur.ID, fp, story) {
 				continue
 			}
 		}
-		by, err := s.changedBy(k, last[k])
+		if written == nil {
+			var all []*agreements.Agreement
+			for _, k := range keys {
+				all = append(all, recs[k]...)
+			}
+			var err error
+			if written, err = s.agreementCommits(all); err != nil {
+				return nil, err
+			}
+		}
+		by, err := s.changedBy(k, recs[k], written)
 		if err != nil {
 			return nil, err
 		}
@@ -735,19 +715,29 @@ func (s *state) detached(es []Entry) ([]Entry, error) {
 	return out, nil
 }
 
-// changedBy は、日時 since より後のコミットのうち、鍵 key の中身を変えたもののストーリーの ID を返す。
-// 合意のコミットを履歴から探す代わりに、合意の記録の日時と、コミットの日時を比べる（合意の記録を手で書いた場合も扱えるように）。
-func (s *state) changedBy(key string, since time.Time) ([]string, error) {
+// changedBy は、HEAD の履歴で、記録 recs（そのストーリーの、キー key への承認）を最後に書き足したコミットより後のコミットのうち、
+// key の中身を変えたもののストーリーの ID を返す。written は、記録からそれを書き足したコミットへの表。
+// 承認の記録の agreed_at とコミットの日時を比べないのは、rebase や amend でコミットの日時が変わるため。
+// まだコミットしていない記録しかなければ、それより後のコミットはないので空にする。
+func (s *state) changedBy(key string, recs []*agreements.Agreement, written map[*agreements.Agreement]string) ([]string, error) {
 	commits, err := s.h.loadCommits()
 	if err != nil {
 		return nil, err
 	}
+	after := len(commits)
+	found := false
+	for i := len(commits) - 1; i >= 0 && !found; i-- {
+		for _, a := range recs {
+			if written[a] == commits[i].Hash {
+				after, found = i+1, true
+				break
+			}
+		}
+	}
 	seen := map[string]bool{}
 	out := []string{}
-	for _, c := range commits {
-		if !c.Date.After(since) {
-			continue
-		}
+	s.h.prefetch(commits[after:])
+	for _, c := range commits[after:] {
 		cs, err := s.h.changed(c)
 		if err != nil {
 			return nil, err
@@ -765,14 +755,91 @@ func (s *state) changedBy(key string, since time.Time) ([]string, error) {
 	return out, nil
 }
 
-// unchanged は、比べる元と今で変わっていない、外れた合意の 1 件を作る。
+// addNotAgreed は、es にない（比べる元と今で変わっていない）もののうち、チェック agreement（範囲がすべて）が失敗と言うものを、es に足す。
+// 承認済でない項目と承認の対象のファイル、承認済でもフラグか推測の残る仕様、前に中身を承認していて今はなく、消したことへの承認がないもの。
+// 変わっていないものまで見るのは、そのチェックが失敗と言うものを、画面で閲覧し、承認できるようにするため（オーナーの決定）。
+// どれも、そのチェックと同じ関数（Agreed・HasFlagsOrGuesses・DeletionsNotAgreed）で決める
+func (s *state) addNotAgreed(es []Entry) ([]Entry, error) {
+	listed := map[string]bool{}
+	for _, e := range es {
+		listed[e.key] = true
+	}
+	var keys []string
+	for k, cur := range s.cur.items {
+		fp := s.cur.itemFP[k]
+		if listed[k] {
+			continue
+		}
+		agreed := fp != "" && s.recs.Agreed(cur.Kind, cur.ID, fp)
+		if !agreed || cur.Spec != nil && cur.Spec.HasFlagsOrGuesses() {
+			keys = append(keys, k)
+		}
+	}
+	for f := range s.cur.types {
+		if listed["path:"+f] {
+			continue
+		}
+		fp, err := s.cur.fileFP(f)
+		if err != nil {
+			return nil, err
+		}
+		if !s.recs.Agreed("file", f, fp) {
+			keys = append(keys, "path:"+f)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		e, err := s.unchanged(k)
+		if err != nil {
+			return nil, err
+		}
+		es = append(es, e)
+	}
+	gone := s.recs.DeletionsNotAgreed(func(kind, target string) bool {
+		if kind == "file" {
+			_, ok := s.cur.types[target]
+			return ok
+		}
+		_, ok := s.cur.items[kind+":"+target]
+		return ok
+	})
+	for _, a := range gone {
+		e := s.gone(a)
+		if !listed[e.key] {
+			es = append(es, e)
+		}
+	}
+	return es, nil
+}
+
+// gone は、前に中身を承認していて今はないものの 1 件を、消したものとして作る。a は、その中身への承認の記録。
+// 消したコミットは比べる元より前にあり、承認の記録にはフィンガープリントしかないので、前の中身は出さない。
+// 仕様のレイヤーも分からないので、レイヤーのない仕様のまとまりに置く
+func (s *state) gone(a *agreements.Agreement) Entry {
+	e := Entry{Kind: a.Kind, Change: "deleted", State: ptr(stateName(false)), Flags: []string{}, OtherCommits: []CommitRef{}}
+	switch a.Kind {
+	case "file":
+		e.Path, e.Group, e.key = ptr(a.Path), "files", "path:"+a.Path
+		// ファイルの種類は、場所が今の設定のパターンにマッチすれば分かる
+		if ts := snapshot.Targets([]string{a.Path}, s.o.Cfg); len(ts) == 1 {
+			e.FileType = ptr(ts[0].Type)
+		}
+	case "spec":
+		e.ID, e.Group, e.key = ptr(a.Key), "layer:", a.Kind+":"+a.Key
+	default:
+		e.ID, e.Group, e.key = ptr(a.Key), s.group(snapshot.Entry{Kind: a.Kind}), a.Kind+":"+a.Key
+	}
+	return e
+}
+
+// unchanged は、比べる元と今で変わっていないものの 1 件を作る。
 func (s *state) unchanged(key string) (Entry, error) {
 	if f, ok := strings.CutPrefix(key, "path:"); ok {
 		e := Entry{Kind: "file", Path: ptr(f), Change: "unchanged", Flags: []string{}, Group: "files", OtherCommits: []CommitRef{}, key: key}
-		return e, s.fileState(&e, f, f)
+		return e, s.fileState(&e, f)
 	}
 	cur := s.cur.items[key]
-	e := Entry{Kind: cur.Kind, ID: ptr(cur.ID), Change: "unchanged", Flags: []string{}, OtherCommits: []CommitRef{}, key: key, After: Content(cur), Group: s.group(cur)}
+	e := Entry{Kind: cur.Kind, ID: ptr(cur.ID), Change: "unchanged", Flags: []string{}, OtherCommits: []CommitRef{}, key: key, After: Content(cur, s.refs, nil), Group: s.group(cur)}
 	s.itemState(&e, cur)
 	return e, nil
 }

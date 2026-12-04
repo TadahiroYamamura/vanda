@@ -3,7 +3,7 @@ import type { DiffPart } from "../api";
 import { tokenize, type Lang, type Token } from "../highlight";
 import { toSegments } from "../tla";
 
-// 1 行を作るかけら。色付け・TLA+ の記号・文字の単位の差分の 3 つの切れ目で分ける。
+// 1 行を作るセグメント。シンタックスハイライト・TLA+ の記号・文字の単位の差分の 3 つの切れ目で分ける。
 interface Piece {
   text: string; // 見せる文字
   ascii: string; // リポジトリの文字
@@ -73,7 +73,7 @@ function pieces(line: string, tokens: Token[] | null, symbols: SymbolRange[], pa
     if (a >= b) continue;
     const sym = symAt.get(a);
     if (sym) {
-      // 記号は 1 つのかけらにする（色付けや差分の切れ目が中にあっても、最初の文字の色と印を使う）
+      // 記号は 1 つのセグメントにする（シンタックスハイライトや差分の切れ目が中にあっても、最初の文字の色とマークを使う）
       out.push({ text: sym.text, ascii: line.slice(sym.start, sym.end), style: styleAt[a], diff: diffAt[a] });
       continue;
     }
@@ -88,8 +88,12 @@ export function CodeLine(props: { line: string; tokens: Token[] | null; symbols?
     <>
       {pieces(props.line, props.tokens, props.symbols ?? [], props.parts ?? null).map((p, i) => {
         const sym = p.text !== p.ascii;
-        const inner = (
-          <span className={sym ? "tok sym" : "tok"} style={p.style} data-ascii={sym ? p.ascii : undefined} title={sym ? p.ascii : undefined}>
+        const inner = sym ? (
+          <span className="tok sym" style={{ ...p.style, width: `${p.ascii.length}ch` }} data-ascii={p.ascii} title={p.ascii}>
+            <span className="sym-glyph">{p.text}</span>
+          </span>
+        ) : (
+          <span className="tok" style={p.style}>
             {p.text}
           </span>
         );
@@ -111,7 +115,7 @@ export function CodeLine(props: { line: string; tokens: Token[] | null; symbols?
   );
 }
 
-// useTokens は、text の色付けを読み込む。読み込むまでと、読み込めなかったときは null（色を付けずに見せる）。
+// useTokens は、text のシンタックスハイライトを読み込む。読み込むまでと、読み込めなかったときは null（色を付けずに見せる）。
 export function useTokens(text: string, lang: Lang | null): Token[][] | null {
   const [tokens, setTokens] = useState<Token[][] | null>(null);
   useEffect(() => {
@@ -122,7 +126,7 @@ export function useTokens(text: string, lang: Lang | null): Token[][] | null {
       (t) => {
         if (live) setTokens(t);
       },
-      (e) => console.error(`${lang} の色付けができませんでした`, e),
+      (e) => console.error(`${lang} のシンタックスハイライトができませんでした`, e),
     );
     return () => {
       live = false;
@@ -131,13 +135,23 @@ export function useTokens(text: string, lang: Lang | null): Token[][] | null {
   return tokens;
 }
 
-// CodeBlock は、色付けしたコードを見せる。TLA+ は数学の記号で見せ、コピーしたときはリポジトリの文字のまま（CL-07）。
-export function CodeBlock(props: { source: string; lang: Lang | null }) {
+// CodeBlock は、シンタックスハイライトしたコードを見せる。TLA+ は数学の記号で見せ、コピーしたときはリポジトリの文字のまま（CL-07）。
+// numbered のときは、各行に 1 から始まる行番号を出し、line の行を目立たせて、見える位置までスクロールする。
+export function CodeBlock(props: { source: string; lang: Lang | null; numbered?: boolean; line?: number | null }) {
   const tokens = useTokens(props.source, props.lang);
   const lines = props.source.split("\n");
+  // 改行で終わるファイルは、分けると最後に空の行が 1 つ余る。エディタや wc -l の数え方に合わせ、行として数えない
+  const count = props.numbered && lines.length > 1 && lines[lines.length - 1] === "" ? lines.length - 1 : lines.length;
+  const current = props.numbered && props.line != null && Number.isInteger(props.line) && props.line >= 1 && props.line <= count ? props.line : null;
   const symbols = props.lang === "tlaplus" ? symbolsByLine(props.source) : null;
   const ref = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (current === null) return;
+    const el = ref.current?.querySelector<HTMLElement>(`[data-line="${current}"]`);
+    // scrollIntoView のない環境（jsdom）でも、画面を出せるようにする
+    if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center" });
+  }, [current, props.source]);
   const onCopy = (e: React.ClipboardEvent<HTMLPreElement>) => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return;
@@ -162,9 +176,16 @@ export function CodeBlock(props: { source: string; lang: Lang | null }) {
           {copied && <span className="note">{copied}</span>}
         </div>
       )}
-      <pre ref={ref} className="code" onCopy={onCopy} data-lang={props.lang ?? undefined}>
-        {lines.map((l, i) => (
-          <span key={i} className="code-line">
+      <pre
+        ref={ref}
+        className={props.numbered ? "code numbered" : "code"}
+        onCopy={onCopy}
+        data-lang={props.lang ?? undefined}
+        style={props.numbered ? ({ "--line-digits": String(count).length } as React.CSSProperties) : undefined}
+      >
+        {lines.slice(0, count).map((l, i) => (
+          // 行番号は、要素にせず、data-line を CSS が ::before で描く。文字を選んでコピーしたときに、コードに混ざらないようにするため
+          <span key={i} className="code-line" data-line={props.numbered ? i + 1 : undefined} aria-current={current === i + 1 ? "true" : undefined}>
             <CodeLine line={l} tokens={tokens?.[i] ?? null} symbols={symbols?.[i]} />
             {i + 1 < lines.length ? "\n" : ""}
           </span>
